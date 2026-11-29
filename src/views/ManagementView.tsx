@@ -1,0 +1,538 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  UserMinus,
+  Send,
+  ShieldCheck,
+  Flag,
+  Clock,
+  Receipt,
+} from 'lucide-react';
+import {
+  AssignedMember,
+  InterimSubmission,
+  ManagementStage,
+  RevisionEntry,
+  Talent,
+  TaskRequest,
+} from '../types/iljogak';
+import { TALENTS } from '../data/mockData';
+import { findReplacementCandidates } from '../utils/matchingEngine';
+import { formatKRW } from '../components/CommonUI';
+
+interface ManagementViewProps {
+  task: TaskRequest;
+  onToggleChecklist: (id: string) => void;
+  assignedMembers: AssignedMember[];
+  stage: ManagementStage;
+  onChangeStage: (stage: ManagementStage) => void;
+  submissions: InterimSubmission[];
+  revisions: RevisionEntry[];
+  onAddRevision: (targetAlias: string, note: string) => void;
+  onApplyAbsenceReplacement: (absentId: string, replacement: Talent) => void;
+  onGoToReputationWrite: () => void;
+}
+
+const STAGES: { num: ManagementStage; label: string }[] = [
+  { num: 1, label: '1. 업무 등록' },
+  { num: 2, label: '2. AI 추천' },
+  { num: 3, label: '3. 계약 확정' },
+  { num: 4, label: '4. 업무 수행' },
+  { num: 5, label: '5. 검수·정산' },
+];
+
+export const ManagementView: React.FC<ManagementViewProps> = ({
+  task,
+  onToggleChecklist,
+  assignedMembers,
+  stage,
+  onChangeStage,
+  submissions,
+  revisions,
+  onAddRevision,
+  onApplyAbsenceReplacement,
+  onGoToReputationWrite,
+}) => {
+  const [newRevTarget, setNewRevTarget] = useState<string>(
+    assignedMembers[1]?.talent.alias ?? '인재 B'
+  );
+  const [newRevNote, setNewRevNote] = useState<string>('');
+
+  // Absence simulation state
+  const [absenceAlert, setAbsenceAlert] = useState<{
+    absentMember: AssignedMember;
+    candidates: Talent[];
+    selectedCandidateId: string;
+  } | null>(null);
+  const [absenceResolvedMessage, setAbsenceResolvedMessage] = useState<string | null>(null);
+
+  // Closure security checks (§5-9)
+  const [closureRevoked, setClosureRevoked] = useState(false);
+  const [closureDeleted, setClosureDeleted] = useState(false);
+
+  // Dispute state
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState('');
+  const [disputeStatus, setDisputeStatus] = useState<'none' | 'reviewing'>('none');
+
+  const triggerAbsenceSimulation = () => {
+    const targetMember = assignedMembers[1] ?? assignedMembers[0];
+    if (!targetMember) return;
+    const assignedIds = assignedMembers.map((m) => m.talent.id);
+    const candidates = findReplacementCandidates(
+      targetMember.talent.id,
+      targetMember.startHour,
+      targetMember.endHour,
+      task,
+      TALENTS,
+      assignedIds
+    );
+    setAbsenceAlert({
+      absentMember: targetMember,
+      candidates,
+      selectedCandidateId: candidates[0]?.id ?? '',
+    });
+    setAbsenceResolvedMessage(null);
+  };
+
+  const approveReplacement = () => {
+    if (!absenceAlert) return;
+    const chosen = absenceAlert.candidates.find((c) => c.id === absenceAlert.selectedCandidateId);
+    if (!chosen) return;
+    onApplyAbsenceReplacement(absenceAlert.absentMember.talent.id, chosen);
+    setAbsenceResolvedMessage(
+      `${absenceAlert.absentMember.talent.alias} 불참에 대해 대체 후보 ${chosen.alias}(${absenceAlert.absentMember.startHour}:00–${absenceAlert.absentMember.endHour}:00) 배정이 기업 승인으로 확정되었습니다.`
+    );
+    setAbsenceAlert(null);
+  };
+
+  const handleRevisionSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRevNote.trim()) return;
+    onAddRevision(newRevTarget, newRevNote.trim());
+    setNewRevNote('');
+  };
+
+  const totalTalentPay = assignedMembers.reduce((s, m) => s + m.estimatedPay, 0);
+  const platformFee = task.pricingPlan === 'per_case' ? 25000 : 18000;
+  const allChecklistDone = task.checklist.every((c) => c.checked);
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Simulation Trigger */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-[#1F2038]">매칭 이후 업무 관리 및 정산</h2>
+          <p className="text-sm text-slate-600 mt-1">
+            중간 제출, 수정 요청, 완료 조건 검수, 불참 발생 시 대체 후보 추천까지 한 화면에서 관리합니다.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={triggerAbsenceSimulation}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap self-start lg:self-auto"
+        >
+          <UserMinus className="w-4 h-4" />
+          <span>인력 불참 발생 (시뮬레이션)</span>
+        </button>
+      </div>
+
+      {/* 5-Stage Tracker */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          {STAGES.map((s) => {
+            const active = stage === s.num;
+            const passed = stage > s.num;
+            return (
+              <button
+                key={s.num}
+                type="button"
+                onClick={() => onChangeStage(s.num)}
+                className={`px-3.5 py-3 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${
+                  active
+                    ? 'bg-[#5B49E0] border-[#5B49E0] text-white'
+                    : passed
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-[#F7F7FC] border-slate-200 text-slate-600 hover:border-slate-300'
+                }`}
+              >
+                <span className="text-xs font-bold whitespace-nowrap">{s.label}</span>
+                {passed && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Absence Simulation Alert Panel */}
+      {absenceAlert && (
+        <section className="rounded-2xl bg-amber-50 border border-amber-300 p-6 space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-amber-900 text-base font-bold">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+                <span>
+                  [긴급 알림] {absenceAlert.absentMember.talent.alias} ({absenceAlert.absentMember.startHour}:00–
+                  {absenceAlert.absentMember.endHour}:00 구간) 불참 발생
+                </span>
+              </div>
+              <p className="text-xs text-amber-900">
+                동일 역량과 겹치는 시간대를 가진 대체 후보를 자동 탐색했습니다. 기업 승인 후 일정이 즉시 재조정됩니다.
+              </p>
+            </div>
+          </div>
+
+          {absenceAlert.candidates.length > 0 ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {absenceAlert.candidates.map((cand) => {
+                  const selected = absenceAlert.selectedCandidateId === cand.id;
+                  return (
+                    <button
+                      key={cand.id}
+                      type="button"
+                      onClick={() =>
+                        setAbsenceAlert((prev) =>
+                          prev ? { ...prev, selectedCandidateId: cand.id } : null
+                        )
+                      }
+                      className={`p-4 rounded-xl border text-left transition-colors space-y-1 ${
+                        selected
+                          ? 'bg-white border-[#5B49E0] ring-2 ring-[#5B49E0]/20'
+                          : 'bg-white/70 border-amber-200 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-[#1F2038]">
+                          대체 추천: {cand.alias} ({cand.region})
+                        </span>
+                        <span className="text-xs font-bold text-[#5B49E0] tabular-nums">
+                          납기 준수 {cand.onTimeRate}%
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 tabular-nums">
+                        가능 시간:{' '}
+                        {cand.availableWindows.map((w) => `${w.start}:00–${w.end}:00`).join(', ')} · 시급{' '}
+                        {formatKRW(cand.hourlyRate)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={approveReplacement}
+                  className="px-5 py-2.5 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] text-white text-xs sm:text-sm font-semibold whitespace-nowrap"
+                >
+                  대체 후보 기업 승인 · 일정 재조정 확정
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbsenceAlert(null)}
+                  className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+                >
+                  취소
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-red-800 font-semibold">
+              현재 시간대에 즉시 투입 가능한 추가 후보가 없습니다. 후속 구간 시간 연장 또는 마감 재조정이 필요합니다.
+            </p>
+          )}
+        </section>
+      )}
+
+      {absenceResolvedMessage && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-2.5 text-sm text-emerald-900 font-medium">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span>{absenceResolvedMessage}</span>
+        </div>
+      )}
+
+      {/* Main 2-Column Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: Interim Submissions + Revision Requests */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Interim Submissions */}
+          <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#5B49E0]" />
+                <h3 className="text-base font-bold text-[#1F2038]">중간 제출 목록</h3>
+              </div>
+              <span className="text-xs text-slate-500 tabular-nums">총 {submissions.length}건</span>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {submissions.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="py-3.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+                      <span className="font-bold text-[#1F2038]">{sub.talentAlias}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{sub.role}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{sub.submittedAt}</span>
+                    </div>
+                    <p className="text-sm text-slate-700">{sub.summary}</p>
+                  </div>
+                  <span
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-lg border whitespace-nowrap self-start sm:self-center ${
+                      sub.status === '제출 완료'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-[#F7F7FC] text-[#5B49E0] border-slate-200'
+                    }`}
+                  >
+                    {sub.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Revision Request History + Add New */}
+          <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
+            <h3 className="text-base font-bold text-[#1F2038]">수정 요청 이력</h3>
+            <div className="space-y-2.5">
+              {revisions.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200 flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-xs text-slate-500 tabular-nums">
+                      {rev.timestamp} · 대상: <strong className="text-[#1F2038]">{rev.targetAlias}</strong>
+                    </p>
+                    <p className="text-sm text-[#1F2038]">{rev.note}</p>
+                  </div>
+                  <span
+                    className={`text-xs font-semibold whitespace-nowrap ${
+                      rev.status === '조치 완료' ? 'text-emerald-700' : 'text-amber-700'
+                    }`}
+                  >
+                    {rev.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={handleRevisionSubmit} className="pt-2 flex flex-col sm:flex-row gap-2">
+              <select
+                value={newRevTarget}
+                onChange={(e) => setNewRevTarget(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-2 text-xs font-semibold text-[#1F2038]"
+              >
+                {assignedMembers.map((m) => (
+                  <option key={m.talent.id} value={m.talent.alias}>
+                    {m.talent.alias}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={newRevNote}
+                onChange={(e) => setNewRevNote(e.target.value)}
+                placeholder="수정 요청 사항을 입력하세요 (예: 품번 하이픈 제거)"
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm text-[#1F2038]"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#1F2038] hover:bg-[#5B49E0] text-white text-xs font-semibold whitespace-nowrap"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>수정 요청 등록</span>
+              </button>
+            </form>
+          </section>
+        </div>
+
+        {/* Right: Synced Inspection Checklist + Security Closure + Settlement + Dispute */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* Synced Inspection Checklist */}
+          <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#1F2038]">검수 체크리스트 (등록 조건 연동)</h3>
+              <span className="text-xs font-bold text-[#5B49E0] tabular-nums">
+                {task.checklist.filter((c) => c.checked).length} / {task.checklist.length}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {task.checklist.map((item) => (
+                <label
+                  key={item.id}
+                  className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F7F7FC] border border-slate-200 text-xs sm:text-sm text-[#1F2038] cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={item.checked}
+                    onChange={() => onToggleChecklist(item.id)}
+                    className="mt-0.5 rounded accent-[#5B49E0]"
+                  />
+                  <span className={item.checked ? 'line-through text-slate-400' : ''}>
+                    {item.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {/* §5-9 Closure Security Check */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#1F2038]">
+                <ShieldCheck className="w-4 h-4 text-[#5B49E0]" />
+                <span>업무 종료 시 자료 보안 확인 (§5-9)</span>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={closureRevoked}
+                  onChange={(e) => setClosureRevoked(e.target.checked)}
+                  className="rounded accent-[#5B49E0]"
+                />
+                <span>참여 인재 공유 폴더·열람 권한 회수 완료</span>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={closureDeleted}
+                  onChange={(e) => setClosureDeleted(e.target.checked)}
+                  className="rounded accent-[#5B49E0]"
+                />
+                <span>작업용 임시 원본 자료 삭제 확인 완료</span>
+              </label>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeStage(5)}
+                disabled={!allChecklistDone}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold transition-colors"
+              >
+                {allChecklistDone
+                  ? '검수 완료 · 정산 단계(5단계) 확정'
+                  : '완료 조건을 모두 체크하면 정산 확정 가능'}
+              </button>
+
+              {stage === 5 && (
+                <button
+                  type="button"
+                  onClick={onGoToReputationWrite}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#D9F98F] hover:bg-[#cef279] text-[#1F2038] text-xs sm:text-sm font-bold transition-colors"
+                >
+                  인재 평가 작성하러 가기 →
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Settlement History & Dispute */}
+          <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-[#5B49E0]" />
+                <h3 className="text-base font-bold text-[#1F2038]">정산 및 지급 이력</h3>
+              </div>
+              <span className="text-xs font-bold text-[#1F2038] tabular-nums">
+                합계 {formatKRW(totalTalentPay + platformFee)}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="pb-2 font-semibold">항목</th>
+                    <th className="pb-2 font-semibold">시간</th>
+                    <th className="pb-2 font-semibold text-right">금액</th>
+                    <th className="pb-2 font-semibold text-right">상태</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 tabular-nums">
+                  {assignedMembers.map((m) => (
+                    <tr key={m.talent.id}>
+                      <td className="py-2.5 font-semibold text-[#1F2038]">{m.talent.alias} 보수</td>
+                      <td className="py-2.5 text-slate-600">{m.hours}h</td>
+                      <td className="py-2.5 text-right font-semibold text-[#1F2038]">
+                        {formatKRW(m.estimatedPay)}
+                      </td>
+                      <td className="py-2.5 text-right text-slate-600">
+                        {stage === 5 ? '지급 승인' : '정산 대기'}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td className="py-2.5 font-semibold text-[#5B49E0]">플랫폼 이용료</td>
+                    <td className="py-2.5 text-slate-600">1건</td>
+                    <td className="py-2.5 text-right font-semibold text-[#5B49E0]">
+                      {formatKRW(platformFee)}
+                    </td>
+                    <td className="py-2.5 text-right text-slate-600">
+                      {stage === 5 ? '정산 확정' : '예정'}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Dispute Action */}
+            <div className="pt-2 border-t border-slate-100 space-y-3">
+              {disputeStatus === 'reviewing' ? (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                  <p className="font-bold">이의 제기 접수 상태: 담당자 검토 중</p>
+                  <p>접수 사유: {disputeReason || '산출물 검수 기준 재확인 요청'}</p>
+                </div>
+              ) : !disputeOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setDisputeOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-red-700"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>검수·정산 이의 제기</span>
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={disputeReason}
+                    onChange={(e) => setDisputeReason(e.target.value)}
+                    placeholder="이의 제기 사유를 입력해 주세요"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-[#1F2038]"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDisputeStatus('reviewing');
+                        setDisputeOpen(false);
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold"
+                    >
+                      이의 제기 접수
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDisputeOpen(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600"
+                    >
+                      취소
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

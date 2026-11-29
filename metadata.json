@@ -1,0 +1,6 @@
+{
+  "name": "일조각 - AI 기반 경남 소기업 업무 지원 플랫폼",
+  "description": "필요한 일은 맡기고, 기업은 본업에 집중하다. 경남 소기업의 업무 공백을 검증된 지역 인력의 시간 조합으로 채우는 시범 모델.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
