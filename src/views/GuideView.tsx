@@ -9,7 +9,6 @@ interface GuideViewProps {
 export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
   return (
     <div className="space-y-6">
-      {/* Intro Card */}
       <section className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 space-y-3">
         <p className="text-xs font-bold text-[#5B49E0]">서비스 안내 · 제안 모델 개요</p>
         <h2 className="text-2xl font-bold text-[#1F2038]">
@@ -22,7 +21,6 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
         </p>
       </section>
 
-      {/* Problem Background 3 Stats */}
       <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <h3 className="text-base font-bold text-[#1F2038]">경남 지역 소기업 인력 공백 배경 수치</h3>
@@ -58,7 +56,6 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 5 Differentiators (Proposed Model) */}
       <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
         <h3 className="text-base font-bold text-[#1F2038]">기존 구인 플랫폼과 다른 5가지 제안 모델</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -68,7 +65,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>1. 업무 단위 등록</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              사람이 아니라 업무(범위·분량·마감·예산·완료 조건 체크리스트)를 단위로 등록합니다.
+              사람이 아니라 업무(범위·분량·1인시~40인시·날짜 기반 마감·예산·완료 조건)를 단위로 등록합니다.
             </p>
           </div>
 
@@ -78,7 +75,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>2. 부족 시간 조합</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              한 명이 채우지 못하는 8인시 업무를 여러 지역 인재의 시간(3h+3h+2h)으로 연결합니다.
+              8인시 업무를 여러 인재의 시간(3h+3h+2h)으로 연결하며, 1인시 소규모 업무는 단독 1명 매칭으로 처리합니다.
             </p>
           </div>
 
@@ -98,7 +95,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>4. 안전장치 내장</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              고용24 교육 이수 인증 기반 인력 검증, 자료 위험도 3등급 분류, 근로조건 법정 점검 항목, 내부 인력 대비 총비용 비교를 제공합니다.
+              고용24 인증, 직무별 역량 레벨(Lv.1~5), 자료 위험도 분류, 근로조건 점검, 전자서명, 내부 인력 대비 총비용 비교를 제공합니다.
             </p>
           </div>
 
@@ -114,7 +111,6 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* Next Step & Validation Metrics */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
           <h3 className="text-base font-bold text-[#1F2038]">다음 단계 실행 계획</h3>
@@ -151,6 +147,8 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               '리뷰 작성률',
               '악성 리뷰 분류 정확도',
               '리뷰 이의 제기 처리 시간',
+              '전자서명 완료율',
+              '레벨 기준 타당성',
             ].map((metric) => (
               <div
                 key={metric}

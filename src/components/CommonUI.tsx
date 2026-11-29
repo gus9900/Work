@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2, AlertTriangle, XOctagon } from 'lucide-react';
-import { DataSecurityType, SecurityGrade } from '../types/iljogak';
+import { DataSecurityType, SecurityGrade, SkillLevelNum } from '../types/iljogak';
+import { getSkillLevelMeta } from '../data/mockData';
 
 export function formatKRW(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`;
@@ -24,7 +25,6 @@ export const IljogakLogo: React.FC<{ dark?: boolean }> = ({ dark = true }) => (
       className="shrink-0"
     >
       <rect x="2" y="2" width="32" height="32" rx="9" fill="#5B49E0" />
-      {/* Interlocking puzzle piece motif */}
       <path
         d="M11 11H16.5C16.5 9.6 17.6 8.5 19 8.5C20.4 8.5 21.5 9.6 21.5 11H25V16.5C26.4 16.5 27.5 17.6 27.5 19C27.5 20.4 26.4 21.5 25 21.5V25H19.5C19.5 23.6 18.4 22.5 17 22.5C15.6 22.5 14.5 23.6 14.5 25H11V11Z"
         fill="#FFFFFF"
@@ -73,6 +73,44 @@ export const SecurityGradeIndicator: React.FC<{
     >
       {styles.icon}
       <span>{size === 'sm' ? grade : styles.label}</span>
+    </span>
+  );
+};
+
+export const SkillLevelBadge: React.FC<{
+  level: SkillLevelNum;
+  skillName?: string;
+  compact?: boolean;
+}> = ({ level, skillName, compact = false }) => {
+  const meta = getSkillLevelMeta(level);
+
+  const colorMap: Record<SkillLevelNum, { text: string; dot: string; bg: string }> = {
+    1: { text: 'text-slate-700', dot: 'bg-slate-500', bg: 'bg-slate-100 border-slate-200' },
+    2: { text: 'text-sky-800', dot: 'bg-sky-600', bg: 'bg-sky-50 border-sky-200' },
+    3: { text: 'text-[#4B3AD0]', dot: 'bg-[#5B49E0]', bg: 'bg-[#F7F7FC] border-[#8B7FFB]/50' },
+    4: { text: 'text-emerald-800', dot: 'bg-emerald-600', bg: 'bg-emerald-50 border-emerald-200' },
+    5: { text: 'text-[#1F2038]', dot: 'bg-[#1F2038]', bg: 'bg-[#D9F98F]/60 border-[#1F2038]/30' },
+  };
+  const st = colorMap[level];
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${st.bg} ${st.text}`}
+    >
+      {skillName && <span>{skillName}</span>}
+      <span>
+        Lv.{level} {compact ? '' : meta.name}
+      </span>
+      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <span
+            key={n}
+            className={`w-1.5 h-1.5 rounded-full ${
+              n <= level ? st.dot : 'bg-slate-300'
+            }`}
+          />
+        ))}
+      </span>
     </span>
   );
 };

@@ -1,4 +1,4 @@
-export type MenuId =
+export type CompanyMenuId =
   | 'dashboard'
   | 'store'
   | 'pricing'
@@ -10,6 +10,21 @@ export type MenuId =
   | 'management'
   | 'simulator'
   | 'guide';
+
+export type TalentMenuId =
+  | 'talent_home'
+  | 'talent_profile'
+  | 'talent_levels'
+  | 'talent_calendar'
+  | 'talent_offers'
+  | 'talent_active'
+  | 'talent_history'
+  | 'talent_reputation'
+  | 'talent_company_review'
+  | 'talent_settlement'
+  | 'guide';
+
+export type MenuId = CompanyMenuId | TalentMenuId;
 
 export type UserMode = 'company' | 'talent';
 
@@ -27,6 +42,26 @@ export type ContractType = 'part_time' | 'independent';
 
 export type ManagementStage = 1 | 2 | 3 | 4 | 5;
 
+export type SkillLevelNum = 1 | 2 | 3 | 4 | 5;
+
+export interface SkillLevelMeta {
+  level: SkillLevelNum;
+  name: '입문' | '기초' | '숙련' | '전문' | '마스터';
+  summary: string;
+  criteriaDesc: string;
+}
+
+export interface TalentSkillDetail {
+  skill: string;
+  level: SkillLevelNum;
+  completedCount: number;
+  avgRating: number | null;
+  onTimeRate: number;
+  work24Hours: number;
+  nextLevelRemaining?: string;
+  promotionReady?: boolean;
+}
+
 export interface TaskProduct {
   id: string;
   title: string;
@@ -36,6 +71,7 @@ export interface TaskProduct {
   scopeTemplate: string;
   requiredHours: number;
   requiredSkills: string[];
+  minSkillLevel: SkillLevelNum;
   dataType: DataSecurityType;
   securityGrade: SecurityGrade;
   estimatedPay: number;
@@ -45,6 +81,7 @@ export interface TaskProduct {
 }
 
 export interface TimeWindow {
+  date: string; // YYYY-MM-DD
   start: number;
   end: number;
 }
@@ -54,7 +91,9 @@ export interface Talent {
   alias: string;
   region: '김해' | '창원' | '양산';
   skills: string[];
-  availableWindows: TimeWindow[];
+  skillDetails: TalentSkillDetail[];
+  availableHoursByDayOfWeek: Record<number, number[]>; // 0=Sun..6=Sat -> start hours [9, 10, ...]
+  dateExceptions: Record<string, number[]>; // YYYY-MM-DD -> explicit available start hours
   hourlyRate: number;
   completedCount: number;
   onTimeRate: number;
@@ -92,10 +131,14 @@ export interface TaskRequest {
   taskType: TaskWorkType;
   scope: string;
   requiredHours: number;
-  deadlineDate: string;
+  deadlineDate: string; // YYYY-MM-DD
   deadlineHour: number;
+  workStartHour: number;
+  workEndHour: number;
+  includeWeekends: boolean;
   budgetCap: number;
   requiredSkills: string[];
+  minSkillLevel: SkillLevelNum;
   checklist: ChecklistItem[];
   dataType: DataSecurityType;
   pricingPlan: PricingPlan;
@@ -113,17 +156,17 @@ export type ReviewModerationStatus =
   | 'under_review';
 
 export interface ReviewCriteriaScores {
-  accuracy: number;     // 정확도
-  punctuality: number;  // 납기 준수
-  communication: number;// 소통
-  revision: number;     // 수정 대응
-  completeness: number; // 결과물 완성도
+  accuracy: number;
+  punctuality: number;
+  communication: number;
+  revision: number;
+  completeness: number;
 }
 
 export interface TalentReview {
   id: string;
   talentId: string;
-  authorLabel: string; // 예: "김해 제조 소기업"
+  authorLabel: string;
   taskType: TaskWorkType;
   rating: number;
   criteria: ReviewCriteriaScores;
@@ -145,9 +188,9 @@ export interface CompanyReview {
   companyName: string;
   authorAlias: string;
   taskType: TaskWorkType;
-  clarity: number;       // 지시 명확성
-  paymentSpeed: number;  // 지급 신속성
-  scopeCompliance: number; // 요구 범위 준수
+  clarity: number;
+  paymentSpeed: number;
+  scopeCompliance: number;
   comment: string;
   createdAt: string;
 }
@@ -164,10 +207,12 @@ export interface ReviewFilterResult {
 export interface AssignedMember {
   talent: Talent;
   assignedRole: string;
+  date: string; // YYYY-MM-DD
   startHour: number;
   endHour: number;
   hours: number;
   estimatedPay: number;
+  matchedSkillLevel: SkillLevelNum;
   similarTypeAvgRating: number | null;
   similarTypeCount: number;
   aiSummaryOneLiner: string;
@@ -186,17 +231,18 @@ export interface MatchingCombination {
   requiredHours: number;
   isFulfilled: boolean;
   meetsDeadline: boolean;
+  completionDate: string;
   completionHour: number;
   totalTalentPay: number;
   platformFee: number;
   totalEstimatedCost: number;
   scoreBreakdown: {
-    timeFit: number;          // max 35
-    skillMatch: number;       // max 25
-    similarReputation: number;// max 15
-    history: number;          // max 15
-    cost: number;             // max 10
-    total: number;            // max 100
+    timeFit: number;
+    skillMatch: number;
+    similarReputation: number;
+    history: number;
+    cost: number;
+    total: number;
   };
 }
 
@@ -205,9 +251,11 @@ export interface MatchingAnalysis {
   excludedCandidates: ExcludedCandidate[];
   maxAvailableHoursBeforeDeadline: number;
   suggestedDeadlineHour: number | null;
+  suggestedNextDayDate: string | null;
   soloComparison: {
     feasible: boolean;
     availableHours: number;
+    completionDate: string | null;
     completionHour: number | null;
     totalCost: number;
     note: string;
@@ -249,6 +297,30 @@ export interface OfferedTaskItem {
   timeWindow: string;
   hours: number;
   pay: number;
+  requiredSkill: string;
+  minLevel: SkillLevelNum;
   dataGrade: SecurityGrade;
   status: '대기' | '수락' | '거절';
+}
+
+export interface ContractSignatureRecord {
+  signerRole: 'company' | 'talent';
+  signerAlias: string;
+  signedAt: string;
+  version: string;
+  dataUrl: string;
+}
+
+export interface ContractState {
+  version: string;
+  snapshotKey: string;
+  companySignature: ContractSignatureRecord | null;
+  talentSignature: ContractSignatureRecord | null;
+  registered: boolean;
+  invalidatedNotice: string | null;
+  history: {
+    timestamp: string;
+    event: string;
+    version: string;
+  }[];
 }

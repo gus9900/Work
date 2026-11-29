@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  CheckCircle2,
   AlertTriangle,
   MessageSquarePlus,
   Filter,
@@ -13,6 +12,7 @@ import {
   Building2,
   UserCheck,
   Sparkles,
+  Layers,
 } from 'lucide-react';
 import {
   CompanyReview,
@@ -20,16 +20,18 @@ import {
   ReviewCriteriaScores,
   Talent,
   TalentReview,
+  TalentSkillDetail,
   TaskRequest,
-  TaskWorkType,
 } from '../types/iljogak';
-import { TASK_WORK_TYPES } from '../data/mockData';
+import { SKILL_LEVEL_CRITERIA, TASK_WORK_TYPES } from '../data/mockData';
+import { getTalentSkillLevelForTask } from '../utils/matchingEngine';
 import {
   classifyReview,
   extractKeywordsFromComment,
   FILTER_DEMO_PRESETS,
   summarizeTalentReputation,
 } from '../utils/reviewFilter';
+import { SkillLevelBadge } from '../components/CommonUI';
 
 interface ReputationViewProps {
   talents: Talent[];
@@ -66,10 +68,10 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
   const [onlySimilarFilter, setOnlySimilarFilter] = useState<boolean>(false);
   const [sortMode, setSortMode] = useState<SortMode>('similar');
   const [expandedChipLabel, setExpandedChipLabel] = useState<string | null>(null);
+  const [selectedSkillBasis, setSelectedSkillBasis] = useState<TalentSkillDetail | null>(null);
   const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState<string>('');
 
-  // (6) Review composer state (enabled when managementStage === 5)
   const [composerCriteria, setComposerCriteria] = useState<ReviewCriteriaScores>({
     accuracy: 5,
     punctuality: 5,
@@ -82,7 +84,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
   const [composerFeedback, setComposerFeedback] = useState<string | null>(null);
   const [hasSubmittedForTask, setHasSubmittedForTask] = useState<boolean>(false);
 
-  // (8) Live Filter Demo Panel state
   const [demoInput, setDemoInput] = useState<string>(FILTER_DEMO_PRESETS[0].text);
   const [demoCompletedVerified, setDemoCompletedVerified] = useState<boolean>(true);
   const [demoRepeatedSpam, setDemoRepeatedSpam] = useState<boolean>(false);
@@ -98,7 +99,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
     [talentReviews, currentTask.taskType]
   );
 
-  // Breakdown by each TaskWorkType
   const typeBreakdowns = useMemo(() => {
     return TASK_WORK_TYPES.map((tType) => {
       const list = summary.publicReviews.filter((r) => r.taskType === tType);
@@ -110,7 +110,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
     });
   }, [summary.publicReviews]);
 
-  // 5 Criteria averages (for displayed scope)
   const scopedReviews = onlySimilarFilter ? summary.similarReviews : summary.publicReviews;
   const criteriaAverages = useMemo(() => {
     if (scopedReviews.length === 0) return null;
@@ -134,7 +133,8 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
     ];
   }, [scopedReviews]);
 
-  // (3) Fit verdict ("나와 비슷한 일에 맞을까?")
+  const talentLevelForCurrentTask = getTalentSkillLevelForTask(selectedTalent, currentTask);
+
   const fitAssessment = useMemo(() => {
     if (!selectedTalent.work24Certified) {
       return {
@@ -149,16 +149,20 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       return {
         level: '확인 필요' as const,
         lines: [
-          '고용24 교육 이수 인증은 완료되었으나 아직 플랫폼 내 완료 평가가 없는 신규 인재입니다.',
-          '초기 참여 불이익 방지를 위해 매칭 시 중립 점수가 적용되며, 소규모 구간 배정을 고려할 수 있습니다.',
+          `고용24 인증 완료 · ${currentTask.taskType} Lv.1(입문) 신규 인재로, 아직 플랫폼 내 완료 평가가 없습니다.`,
+          '신규 인재가 불이익을 받지 않도록 중립 점수가 적용되며 소규모 구간 배정을 검토할 수 있습니다.',
         ],
       };
     }
-    if (summary.similarCount >= 3 && (summary.similarAvg ?? 0) >= 4.5) {
+    if (
+      talentLevelForCurrentTask >= currentTask.minSkillLevel &&
+      summary.similarCount >= 3 &&
+      (summary.similarAvg ?? 0) >= 4.5
+    ) {
       return {
         level: '적합' as const,
         lines: [
-          `${currentTask.taskType} 유형 평가 ${summary.similarCount}건, 평균 ${summary.similarAvg}점, 납기 준수율 ${selectedTalent.onTimeRate}%로 이 업무에 적합 가능성이 높습니다.`,
+          `${currentTask.taskType} Lv.${talentLevelForCurrentTask}(요구 Lv.${currentTask.minSkillLevel} 이상), ${summary.similarCount}건 평균 ${summary.similarAvg}점, 납기 ${selectedTalent.onTimeRate}% → 이 업무에 적합 가능성이 높습니다.`,
           summary.consChips.length > 0
             ? `참고: "${summary.consChips[0].label}"(${summary.consChips[0].count}건) 의견이 있어 사전 안내 기준을 함께 전달하면 좋습니다.`
             : '유사 업무 기준 반복된 주요 주의 사항이 확인되지 않았습니다.',
@@ -169,8 +173,8 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       return {
         level: '확인 필요' as const,
         lines: [
-          `${currentTask.taskType} 유형 평가가 ${summary.similarCount}건(3건 미만)뿐이라 표본이 충분하지 않아 확인이 필요합니다.`,
-          '타 업무 유형 평가 및 고용24 이수 과정 내용을 함께 참고해 최종 판단하시기 바랍니다.',
+          `${currentTask.taskType} Lv.${talentLevelForCurrentTask}, 평가 ${summary.similarCount}건(3건 미만)으로 표본이 충분하지 않아 확인이 필요합니다.`,
+          '타 업무 유형 역량 레벨 및 고용24 이수 과정 내용을 함께 참고해 최종 판단하시기 바랍니다.',
         ],
       };
     }
@@ -178,7 +182,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       return {
         level: '보통' as const,
         lines: [
-          `${currentTask.taskType} 유형 평균 ${summary.similarAvg}점(${summary.similarCount}건)으로 무난한 수행 가능성이 확인됩니다.`,
+          `${currentTask.taskType} Lv.${talentLevelForCurrentTask}(요구 Lv.${currentTask.minSkillLevel}), 평균 ${summary.similarAvg}점(${summary.similarCount}건)으로 무난한 수행 가능성이 확인됩니다.`,
           '단점·주의 키워드 원문을 확인해 업무 특성에 맞는지 검토해 주세요.',
         ],
       };
@@ -187,12 +191,11 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       level: '확인 필요' as const,
       lines: [
         `${currentTask.taskType} 유형의 직접 평가가 부족하거나 개선 의견이 있어 사전 확인이 필요합니다.`,
-        '유사 업무 평점이 높은 다른 후보와 비교 후 최종 판단하시기 바랍니다.',
+        '유사 업무 역량 레벨·평점이 높은 다른 후보와 비교 후 최종 판단하시기 바랍니다.',
       ],
     };
-  }, [selectedTalent, summary, currentTask.taskType]);
+  }, [selectedTalent, summary, currentTask, talentLevelForCurrentTask]);
 
-  // Sorted review list (NEVER hides low-rated normal reviews)
   const displayedReviews = useMemo(() => {
     const base = onlySimilarFilter
       ? talentReviews.filter((r) => r.taskType === currentTask.taskType)
@@ -202,7 +205,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       if (sortMode === 'latest') return b.createdAt.localeCompare(a.createdAt);
       if (sortMode === 'highest') return b.rating - a.rating;
       if (sortMode === 'lowest') return a.rating - b.rating;
-      // similar
       const aSim = a.taskType === currentTask.taskType ? 1 : 0;
       const bSim = b.taskType === currentTask.taskType ? 1 : 0;
       if (bSim !== aSim) return bSim - aSim;
@@ -269,7 +271,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             <span aria-hidden="true">·</span>
             <span>규칙 기반 AI 요약·필터링 시연 (분류 정확도는 실증 예정)</span>
           </div>
-          <h2 className="text-xl font-bold text-[#1F2038]">업무 유형별 인재 · 기업 평판</h2>
+          <h2 className="text-xl font-bold text-[#1F2038]">업무 유형별 인재 평판 · 역량 레벨</h2>
         </div>
 
         <div className="inline-flex p-1 bg-[#F7F7FC] border border-slate-200 rounded-xl self-start lg:self-auto shrink-0">
@@ -301,7 +303,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       </div>
 
       {viewTab === 'company' ? (
-        /* Bidirectional Company Reputation View */
         <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
           <div>
             <h3 className="text-lg font-bold text-[#1F2038]">기업 평판 (참여 인재가 작성한 평가)</h3>
@@ -373,6 +374,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                     onClick={() => {
                       onSelectTalentId(t.id);
                       setExpandedChipLabel(null);
+                      setSelectedSkillBasis(null);
                     }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                       active
@@ -391,6 +393,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
               onChange={(e) => {
                 onSelectTalentId(e.target.value);
                 setExpandedChipLabel(null);
+                setSelectedSkillBasis(null);
               }}
               aria-label="전체 인재 목록에서 선택"
               className="rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-1.5 text-xs font-semibold text-[#1F2038] shrink-0"
@@ -405,7 +408,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
 
           {/* (1) 인재 프로필 상단 */}
           <section className="bg-white rounded-2xl border border-slate-200/90 p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-5 space-y-2.5">
+            <div className="lg:col-span-6 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-2xl font-bold text-[#1F2038]">{selectedTalent.alias}</h3>
                 <span className="text-xs text-slate-500">({selectedTalent.region})</span>
@@ -426,12 +429,14 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                   ? `${selectedTalent.work24CourseName} · ${selectedTalent.work24Hours}시간 이수`
                   : '고용24 교육 이수 내역 등록 대기'}
               </p>
-              <p className="text-xs text-slate-500">
-                보유 역량: {selectedTalent.skills.join(' · ')}
-              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {selectedTalent.skillDetails.slice(0, 3).map((sd) => (
+                  <SkillLevelBadge key={sd.skill} level={sd.level} skillName={sd.skill} />
+                ))}
+              </div>
             </div>
 
-            <div className="lg:col-span-7 grid grid-cols-3 gap-4 tabular-nums lg:border-l lg:border-slate-100 lg:pl-6">
+            <div className="lg:col-span-6 grid grid-cols-3 gap-4 tabular-nums lg:border-l lg:border-slate-100 lg:pl-6">
               <div>
                 <p className="text-xs text-slate-500">완료 건수</p>
                 <p className="text-2xl font-bold text-[#1F2038] mt-1">
@@ -453,9 +458,112 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             </div>
           </section>
 
-          {/* (2) 업무 유형별 평점 + (3) 적합도 판정 카드 */}
+          {/* (2) 직무별 역량 레벨 섹션 (§5-6(2)) */}
+          <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#5B49E0]" />
+                <h3 className="text-base font-bold text-[#1F2038]">
+                  직무별 역량 레벨 (Lv.1~5 · 자동 상승 구조)
+                </h3>
+              </div>
+              <span className="text-xs text-slate-500">
+                직무를 클릭하면 교육 이수·완료 건수·평점·납기 산정 근거를 확인할 수 있습니다
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {selectedTalent.skillDetails.map((sd) => {
+                const isSelected = selectedSkillBasis?.skill === sd.skill;
+                return (
+                  <button
+                    key={sd.skill}
+                    type="button"
+                    onClick={() => setSelectedSkillBasis(isSelected ? null : sd)}
+                    className={`p-4 rounded-xl border text-left transition-colors space-y-2 ${
+                      isSelected
+                        ? 'border-[#5B49E0] bg-[#F7F7FC] ring-2 ring-[#5B49E0]/15'
+                        : 'border-slate-200 bg-white hover:border-[#5B49E0]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-[#1F2038]">{sd.skill}</span>
+                      {sd.promotionReady && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#D9F98F] text-[#1F2038] text-[10px] font-bold">
+                          승급 직전
+                        </span>
+                      )}
+                    </div>
+                    <SkillLevelBadge level={sd.level} />
+                    <p className="text-[11px] text-slate-500 tabular-nums">
+                      수행 {sd.completedCount}건 · 평점 {sd.avgRating !== null ? sd.avgRating.toFixed(1) : '-'} · 납기{' '}
+                      {sd.completedCount > 0 ? `${sd.onTimeRate}%` : '-'}
+                    </p>
+                    {sd.nextLevelRemaining && (
+                      <p className="text-[11px] text-[#5B49E0] font-medium leading-snug">
+                        {sd.nextLevelRemaining}
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedSkillBasis && (
+              <div className="p-4 rounded-xl bg-[#F7F7FC] border border-[#5B49E0]/40 space-y-2 text-xs">
+                <p className="font-bold text-[#1F2038]">
+                  [{selectedSkillBasis.skill}] Lv.{selectedSkillBasis.level} 산정 근거 상세
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+                  <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                    <p className="text-slate-500">고용24 교육 이수</p>
+                    <p className="font-bold text-[#1F2038] mt-0.5">{selectedSkillBasis.work24Hours}시간</p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                    <p className="text-slate-500">해당 직무 완료</p>
+                    <p className="font-bold text-[#1F2038] mt-0.5">{selectedSkillBasis.completedCount}건</p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                    <p className="text-slate-500">해당 직무 평점</p>
+                    <p className="font-bold text-[#5B49E0] mt-0.5">
+                      {selectedSkillBasis.avgRating !== null ? `${selectedSkillBasis.avgRating}점` : '신규'}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                    <p className="text-slate-500">납기 준수율</p>
+                    <p className="font-bold text-[#1F2038] mt-0.5">
+                      {selectedSkillBasis.completedCount > 0 ? `${selectedSkillBasis.onTimeRate}%` : '-'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Level 1~5 System Reference */}
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-1">
+              {SKILL_LEVEL_CRITERIA.map((lvl) => (
+                <div
+                  key={lvl.level}
+                  className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-[11px]"
+                >
+                  <p className="font-bold text-[#1F2038]">
+                    Lv.{lvl.level} {lvl.name}
+                  </p>
+                  <p className="text-slate-600 leading-snug">{lvl.summary}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-xs text-slate-500 space-y-0.5">
+              <p>
+                ※ 레벨 기준은 가안이며 직무별 실증 후 확정됩니다. 레벨은 성실성·인성이 아닌 교육 이수와 수행 기록 기준입니다.
+              </p>
+              <p>※ 신규 인재는 Lv.1(입문)에서 시작하며 초기 참여에 불이익이 없도록 운영합니다.</p>
+            </div>
+          </section>
+
+          {/* (3) 업무 유형별 평점 + (4) 적합도 판정 카드 */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Task Type Breakdown + 5 Criteria */}
             <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -474,7 +582,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                   }`}
                 >
                   <Filter className="w-3.5 h-3.5" />
-                  <span>내 업무({currentTask.taskType})만 보기</span>
+                  <span>내 업무와 유사한 일만 보기</span>
                 </button>
               </div>
 
@@ -483,7 +591,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                   <p className="text-sm font-bold text-[#1F2038]">신규 · 평가 없음</p>
                   <p className="text-xs text-slate-600 leading-relaxed">
                     아직 완료된 업무 리뷰가 없습니다. 신규 인재가 불이익을 받지 않도록 평점 대신 고용24 교육 이수
-                    인증과 중립 매칭 점수를 기준으로 검토합니다.
+                    인증과 Lv.1(입문) · 중립 매칭 점수를 기준으로 검토합니다.
                   </p>
                 </div>
               ) : (
@@ -526,7 +634,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                     })}
                   </div>
 
-                  {/* 5 Criteria Bars */}
                   {criteriaAverages && (
                     <div className="pt-2 space-y-2.5">
                       <p className="text-xs font-bold text-slate-600">
@@ -554,7 +661,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
               )}
             </div>
 
-            {/* (3) Fit Verdict Card */}
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col justify-between gap-5">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -572,10 +678,13 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                   </span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-2">
-                  <p className="text-xs font-semibold text-[#5B49E0]">
-                    비교 기준: {currentTask.title} ({currentTask.taskType})
-                  </p>
+                <div className="p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#5B49E0]">
+                      비교 기준: {currentTask.title} ({currentTask.taskType})
+                    </span>
+                    <SkillLevelBadge level={talentLevelForCurrentTask} compact />
+                  </div>
                   <ul className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed">
                     {fitAssessment.lines.map((line, i) => (
                       <li key={i} className="flex items-start gap-2">
@@ -593,7 +702,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             </div>
           </section>
 
-          {/* (4) AI Pros & Cons Summary (Green pros / Amber cons, NEVER red) */}
+          {/* (5) AI Pros & Cons Summary (Green pros / Amber cons, NEVER red) */}
           <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -611,7 +720,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {/* Pros Chips (Green) */}
                 <div className="space-y-2.5">
                   <p className="text-xs font-bold text-emerald-800">장점 요약 (반복 긍정 키워드)</p>
                   <div className="flex flex-wrap gap-2">
@@ -638,7 +746,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                   </div>
                 </div>
 
-                {/* Cons Chips (Amber/Orange, never red) */}
                 <div className="space-y-2.5">
                   <p className="text-xs font-bold text-amber-800">단점 · 주의 요약 (개선 의견)</p>
                   {summary.consChips.length === 0 ? (
@@ -671,7 +778,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
               </div>
             )}
 
-            {/* Expanded Source Originals when a chip is clicked */}
             {expandedChipLabel && (
               <div className="p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-2.5">
                 <p className="text-xs font-bold text-[#1F2038]">
@@ -698,7 +804,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             </p>
           </section>
 
-          {/* (5) 리뷰 목록 (부정 평가 정상 노출 + 답글 + 신고 + 이의제기) */}
+          {/* (6) 리뷰 목록 */}
           <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -808,7 +914,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                         </>
                       )}
 
-                      {/* Talent Reply */}
                       {rev.talentReply && (
                         <div className="p-3 rounded-lg bg-white border border-slate-200 text-xs space-y-1">
                           <p className="font-bold text-[#5B49E0]">{selectedTalent.alias} 답글</p>
@@ -816,7 +921,6 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                         </div>
                       )}
 
-                      {/* Actions: Reply / Report / Appeal */}
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
                         {!isModeratedHidden && !rev.talentReply && (
                           <button
@@ -892,7 +996,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             )}
           </section>
 
-          {/* (6) 리뷰 작성 (업무 관리 검수·정산 완료 후 활성화) */}
+          {/* (7) 리뷰 작성 */}
           <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -1008,7 +1112,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             )}
           </section>
 
-          {/* (7) AI 리뷰 필터링 + (8) 필터 시연 패널 (발표용) */}
+          {/* (8) AI 리뷰 필터링 + (9) 필터 시연 패널 */}
           <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Clock, ArrowRight } from 'lucide-react';
 import { TaskCategory, TaskProduct } from '../types/iljogak';
-import { formatKRW, SecurityGradeIndicator } from '../components/CommonUI';
+import { formatKRW, SecurityGradeIndicator, SkillLevelBadge } from '../components/CommonUI';
 
 interface StoreViewProps {
   products: TaskProduct[];
@@ -24,7 +24,7 @@ export const StoreView: React.FC<StoreViewProps> = ({ products, onSelectProduct 
         <div>
           <h2 className="text-xl font-bold text-[#1F2038]">업무 상품 스토어</h2>
           <p className="text-sm text-slate-600 mt-1">
-            소기업의 반복 업무를 표준화한 상품입니다. 선택 시 업무 등록 화면으로 이동해 범위·시간·완료 조건이 자동 입력됩니다.
+            1인시 소규모 단건 업무부터 8~10인시 팀 조합 업무까지 표준화했습니다. 선택 시 업무 등록 화면에 자동 입력됩니다.
           </p>
         </div>
 
@@ -64,7 +64,7 @@ export const StoreView: React.FC<StoreViewProps> = ({ products, onSelectProduct 
             <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[#5B49E0]">
-                  {product.category}
+                  {product.category} · {product.requiredHours === 1 ? '1인시 단독' : `${product.requiredHours}인시`}
                 </span>
                 <SecurityGradeIndicator grade={product.securityGrade} size="sm" />
               </div>
@@ -81,10 +81,13 @@ export const StoreView: React.FC<StoreViewProps> = ({ products, onSelectProduct 
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 shrink-0">필요 역량</span>
-                  <span className="font-medium text-[#1F2038] text-right">
-                    {product.requiredSkills.join(' · ')}
-                  </span>
+                  <span className="text-slate-500 shrink-0">필요 역량 · 레벨</span>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <span className="font-medium text-[#1F2038]">
+                      {product.requiredSkills.join(' · ')}
+                    </span>
+                    <SkillLevelBadge level={product.minSkillLevel} compact />
+                  </div>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">참고 인력 보수(가안)</span>

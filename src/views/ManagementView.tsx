@@ -8,21 +8,24 @@ import {
   Flag,
   Clock,
   Receipt,
+  FileSignature,
 } from 'lucide-react';
 import {
   AssignedMember,
+  ContractState,
   InterimSubmission,
   ManagementStage,
   RevisionEntry,
   Talent,
   TaskRequest,
 } from '../types/iljogak';
-import { TALENTS } from '../data/mockData';
-import { findReplacementCandidates } from '../utils/matchingEngine';
-import { formatKRW } from '../components/CommonUI';
+import { formatShortDateKR } from '../data/mockData';
+import { findReplacementCandidates, getTalentHoursForDate } from '../utils/matchingEngine';
+import { formatKRW, SkillLevelBadge } from '../components/CommonUI';
 
 interface ManagementViewProps {
   task: TaskRequest;
+  talents: Talent[];
   onToggleChecklist: (id: string) => void;
   assignedMembers: AssignedMember[];
   stage: ManagementStage;
@@ -31,6 +34,8 @@ interface ManagementViewProps {
   revisions: RevisionEntry[];
   onAddRevision: (targetAlias: string, note: string) => void;
   onApplyAbsenceReplacement: (absentId: string, replacement: Talent) => void;
+  contractState: ContractState;
+  onGoToContract: () => void;
   onGoToReputationWrite: () => void;
 }
 
@@ -44,6 +49,7 @@ const STAGES: { num: ManagementStage; label: string }[] = [
 
 export const ManagementView: React.FC<ManagementViewProps> = ({
   task,
+  talents,
   onToggleChecklist,
   assignedMembers,
   stage,
@@ -52,10 +58,12 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   revisions,
   onAddRevision,
   onApplyAbsenceReplacement,
+  contractState,
+  onGoToContract,
   onGoToReputationWrite,
 }) => {
   const [newRevTarget, setNewRevTarget] = useState<string>(
-    assignedMembers[1]?.talent.alias ?? '인재 B'
+    assignedMembers[1]?.talent.alias ?? assignedMembers[0]?.talent.alias ?? '인재 B'
   );
   const [newRevNote, setNewRevNote] = useState<string>('');
 
@@ -82,10 +90,11 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
     const assignedIds = assignedMembers.map((m) => m.talent.id);
     const candidates = findReplacementCandidates(
       targetMember.talent.id,
+      targetMember.date,
       targetMember.startHour,
       targetMember.endHour,
       task,
-      TALENTS,
+      talents,
       assignedIds
     );
     setAbsenceAlert({
@@ -102,7 +111,9 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
     if (!chosen) return;
     onApplyAbsenceReplacement(absenceAlert.absentMember.talent.id, chosen);
     setAbsenceResolvedMessage(
-      `${absenceAlert.absentMember.talent.alias} 불참에 대해 대체 후보 ${chosen.alias}(${absenceAlert.absentMember.startHour}:00–${absenceAlert.absentMember.endHour}:00) 배정이 기업 승인으로 확정되었습니다.`
+      `${absenceAlert.absentMember.talent.alias} 불참에 대해 대체 후보 ${chosen.alias}(${formatShortDateKR(
+        absenceAlert.absentMember.date
+      )} ${absenceAlert.absentMember.startHour}:00–${absenceAlert.absentMember.endHour}:00) 배정이 기업 승인으로 확정되었습니다.`
     );
     setAbsenceAlert(null);
   };
@@ -136,6 +147,28 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
         >
           <UserMinus className="w-4 h-4" />
           <span>인력 불참 발생 (시뮬레이션)</span>
+        </button>
+      </div>
+
+      {/* Electronic Signature Status Strip */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2">
+          <FileSignature className="w-4 h-4 text-[#5B49E0]" />
+          <span className="font-bold text-[#1F2038]">전자서명 진행 상태 ({contractState.version}):</span>
+          {contractState.companySignature && contractState.talentSignature ? (
+            <span className="font-semibold text-emerald-700">기업·인재 양측 서명 완료 (등록 확정)</span>
+          ) : contractState.companySignature ? (
+            <span className="font-semibold text-[#5B49E0]">기업 서명 완료 · 인재 서명 대기 중</span>
+          ) : (
+            <span className="font-semibold text-amber-800">기업 전자서명 미완료</span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onGoToContract}
+          className="text-xs font-semibold text-[#5B49E0] hover:underline self-start sm:self-auto"
+        >
+          근로조건·전자서명 화면 확인 →
         </button>
       </div>
 
@@ -174,12 +207,13 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
               <div className="flex items-center gap-2 text-amber-900 text-base font-bold">
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
                 <span>
-                  [긴급 알림] {absenceAlert.absentMember.talent.alias} ({absenceAlert.absentMember.startHour}:00–
+                  [긴급 알림] {absenceAlert.absentMember.talent.alias} (
+                  {formatShortDateKR(absenceAlert.absentMember.date)} {absenceAlert.absentMember.startHour}:00–
                   {absenceAlert.absentMember.endHour}:00 구간) 불참 발생
                 </span>
               </div>
               <p className="text-xs text-amber-900">
-                동일 역량과 겹치는 시간대를 가진 대체 후보를 자동 탐색했습니다. 기업 승인 후 일정이 즉시 재조정됩니다.
+                동일 역량(Lv.{task.minSkillLevel}+)과 겹치는 시간대를 가진 대체 후보를 자동 탐색했습니다. 기업 승인 후 일정이 즉시 재조정됩니다.
               </p>
             </div>
           </div>
@@ -189,6 +223,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {absenceAlert.candidates.map((cand) => {
                   const selected = absenceAlert.selectedCandidateId === cand.id;
+                  const dateHours = getTalentHoursForDate(cand, absenceAlert.absentMember.date);
                   return (
                     <button
                       key={cand.id}
@@ -198,13 +233,13 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                           prev ? { ...prev, selectedCandidateId: cand.id } : null
                         )
                       }
-                      className={`p-4 rounded-xl border text-left transition-colors space-y-1 ${
+                      className={`p-4 rounded-xl border text-left transition-colors space-y-1.5 ${
                         selected
                           ? 'bg-white border-[#5B49E0] ring-2 ring-[#5B49E0]/20'
                           : 'bg-white/70 border-amber-200 hover:bg-white'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-bold text-[#1F2038]">
                           대체 추천: {cand.alias} ({cand.region})
                         </span>
@@ -213,9 +248,11 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 tabular-nums">
-                        가능 시간:{' '}
-                        {cand.availableWindows.map((w) => `${w.start}:00–${w.end}:00`).join(', ')} · 시급{' '}
-                        {formatKRW(cand.hourlyRate)}
+                        {formatShortDateKR(absenceAlert.absentMember.date)} 가용:{' '}
+                        {dateHours.length > 0
+                          ? `${dateHours[0]}:00–${dateHours[dateHours.length - 1] + 1}:00`
+                          : '일정 확인'}{' '}
+                        · 시급 {formatKRW(cand.hourlyRate)}
                       </p>
                     </button>
                   );
@@ -241,7 +278,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
             </div>
           ) : (
             <p className="text-xs text-red-800 font-semibold">
-              현재 시간대에 즉시 투입 가능한 추가 후보가 없습니다. 후속 구간 시간 연장 또는 마감 재조정이 필요합니다.
+              현재 날짜·시간대에 즉시 투입 가능한 추가 후보가 없습니다. 후속 구간 시간 연장 또는 마감 재조정이 필요합니다.
             </p>
           )}
         </section>
@@ -256,8 +293,30 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
 
       {/* Main 2-Column Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Interim Submissions + Revision Requests */}
+        {/* Left: Assigned Team + Interim Submissions + Revision Requests */}
         <div className="lg:col-span-7 space-y-6">
+          {/* Assigned Members Strip */}
+          <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-3">
+            <h3 className="text-base font-bold text-[#1F2038]">배정 인력 및 구간 현황</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {assignedMembers.map((m, idx) => (
+                <div
+                  key={`${m.talent.id}-${m.date}-${m.startHour}-${idx}`}
+                  className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#1F2038]">{m.talent.alias}</span>
+                    <SkillLevelBadge level={m.matchedSkillLevel} compact />
+                  </div>
+                  <p className="text-xs text-[#5B49E0] font-semibold">{m.assignedRole}</p>
+                  <p className="text-xs text-slate-600 tabular-nums">
+                    {formatShortDateKR(m.date)} {m.startHour}:00–{m.endHour}:00 ({m.hours}h)
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
           {/* Interim Submissions */}
           <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
             <div className="flex items-center justify-between">
@@ -330,8 +389,8 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                 onChange={(e) => setNewRevTarget(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-2 text-xs font-semibold text-[#1F2038]"
               >
-                {assignedMembers.map((m) => (
-                  <option key={m.talent.id} value={m.talent.alias}>
+                {assignedMembers.map((m, idx) => (
+                  <option key={`${m.talent.id}-${idx}`} value={m.talent.alias}>
                     {m.talent.alias}
                   </option>
                 ))}
@@ -356,7 +415,6 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
 
         {/* Right: Synced Inspection Checklist + Security Closure + Settlement + Dispute */}
         <div className="lg:col-span-5 space-y-6">
-          {/* Synced Inspection Checklist */}
           <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-[#1F2038]">검수 체크리스트 (등록 조건 연동)</h3>
@@ -384,11 +442,11 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
               ))}
             </div>
 
-            {/* §5-9 Closure Security Check */}
+            {/* Closure Security Check */}
             <div className="pt-3 border-t border-slate-100 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#1F2038]">
                 <ShieldCheck className="w-4 h-4 text-[#5B49E0]" />
-                <span>업무 종료 시 자료 보안 확인 (§5-9)</span>
+                <span>업무 종료 시 자료 보안 확인</span>
               </div>
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
@@ -457,8 +515,8 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 tabular-nums">
-                  {assignedMembers.map((m) => (
-                    <tr key={m.talent.id}>
+                  {assignedMembers.map((m, idx) => (
+                    <tr key={`${m.talent.id}-${idx}`}>
                       <td className="py-2.5 font-semibold text-[#1F2038]">{m.talent.alias} 보수</td>
                       <td className="py-2.5 text-slate-600">{m.hours}h</td>
                       <td className="py-2.5 text-right font-semibold text-[#1F2038]">

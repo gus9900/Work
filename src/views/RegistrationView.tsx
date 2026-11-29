@@ -1,25 +1,46 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Check,
   Plus,
+  Minus,
   Trash2,
   ShieldAlert,
   AlertTriangle,
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
+  Calendar,
+  Layers,
 } from 'lucide-react';
-import { DataSecurityType, PricingPlan, TaskRequest, TaskWorkType } from '../types/iljogak';
 import {
+  DataSecurityType,
+  PricingPlan,
+  SkillLevelNum,
+  Talent,
+  TalentReview,
+  TaskRequest,
+  TaskWorkType,
+} from '../types/iljogak';
+import {
+  addDaysISO,
   AVAILABLE_SKILLS,
+  BASE_TODAY_DATE,
   DEFAULT_DEMO_TASK,
+  formatShortDateKR,
+  getNextFridayISO,
   IMPOSSIBLE_DEADLINE_TASK,
+  MULTI_DAY_DEMO_TASK,
+  SKILL_LEVEL_CRITERIA,
+  SMALL_1H_DEMO_TASK,
   TASK_WORK_TYPES,
 } from '../data/mockData';
-import { formatKRW, getSecurityGrade, SecurityGradeIndicator } from '../components/CommonUI';
+import { runRuleBasedMatching } from '../utils/matchingEngine';
+import { formatKRW, getSecurityGrade, SecurityGradeIndicator, SkillLevelBadge } from '../components/CommonUI';
 
 interface RegistrationViewProps {
   task: TaskRequest;
+  talents: Talent[];
+  reviews: TalentReview[];
   onChangeTask: (updated: TaskRequest) => void;
   onCompleteRegistration: () => void;
 }
@@ -33,14 +54,52 @@ const STEPS = [
 
 export const RegistrationView: React.FC<RegistrationViewProps> = ({
   task,
+  talents,
+  reviews,
   onChangeTask,
   onCompleteRegistration,
 }) => {
   const [step, setStep] = useState<number>(1);
   const [newCheckItem, setNewCheckItem] = useState('');
+  const [hoursInputRaw, setHoursInputRaw] = useState<string>(String(task.requiredHours));
+  const [hoursWarning, setHoursWarning] = useState<string | null>(null);
+  const [dateQuickMode, setDateQuickMode] = useState<'today' | 'tomorrow' | 'friday' | 'custom'>('today');
 
   const grade = getSecurityGrade(task.dataType);
   const isBlocked = grade === '제외';
+
+  const maxDate = addDaysISO(BASE_TODAY_DATE, 30);
+  const tomorrowDate = addDaysISO(BASE_TODAY_DATE, 1);
+  const fridayDate = getNextFridayISO(BASE_TODAY_DATE);
+
+  const liveMatching = useMemo(
+    () => runRuleBasedMatching(task, talents, reviews),
+    [task, talents, reviews]
+  );
+
+  // Tight-deadline extension comparison (§5-4)
+  const extendedComparison = useMemo(() => {
+    if (task.deadlineDate !== BASE_TODAY_DATE && liveMatching.combinations.length > 0) {
+      return null;
+    }
+    const extendedTask: TaskRequest = {
+      ...task,
+      deadlineDate: addDaysISO(BASE_TODAY_DATE, 2),
+      deadlineHour: Math.max(task.deadlineHour, 18),
+    };
+    return runRuleBasedMatching(extendedTask, talents, reviews);
+  }, [task, talents, reviews, liveMatching.combinations.length]);
+
+  const applyHours = (nextVal: number) => {
+    if (Number.isNaN(nextVal) || nextVal < 1) {
+      setHoursWarning('최소 1인시부터 등록할 수 있습니다.');
+      return;
+    }
+    const clamped = Math.min(40, Math.round(nextVal));
+    setHoursWarning(null);
+    setHoursInputRaw(String(clamped));
+    onChangeTask({ ...task, requiredHours: clamped });
+  };
 
   const toggleSkill = (skill: string) => {
     const exists = task.requiredSkills.includes(skill);
@@ -70,12 +129,29 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     });
   };
 
-  const loadScenario = (type: 'default' | 'impossible' | 'confidential') => {
+  const loadScenario = (
+    type: 'default' | 'small1h' | 'multiday' | 'impossible' | 'confidential'
+  ) => {
+    setHoursWarning(null);
     if (type === 'default') {
       onChangeTask({ ...DEFAULT_DEMO_TASK });
+      setHoursInputRaw(String(DEFAULT_DEMO_TASK.requiredHours));
+      setDateQuickMode('today');
       setStep(1);
+    } else if (type === 'small1h') {
+      onChangeTask({ ...SMALL_1H_DEMO_TASK });
+      setHoursInputRaw(String(SMALL_1H_DEMO_TASK.requiredHours));
+      setDateQuickMode('today');
+      setStep(2);
+    } else if (type === 'multiday') {
+      onChangeTask({ ...MULTI_DAY_DEMO_TASK });
+      setHoursInputRaw(String(MULTI_DAY_DEMO_TASK.requiredHours));
+      setDateQuickMode('custom');
+      setStep(2);
     } else if (type === 'impossible') {
       onChangeTask({ ...IMPOSSIBLE_DEADLINE_TASK });
+      setHoursInputRaw(String(IMPOSSIBLE_DEADLINE_TASK.requiredHours));
+      setDateQuickMode('today');
       setStep(2);
     } else {
       onChangeTask({
@@ -83,6 +159,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
         title: '핵심 공정 CAD 설계도면 치수 정리 (기밀)',
         dataType: 'confidential',
       });
+      setHoursInputRaw(String(DEFAULT_DEMO_TASK.requiredHours));
       setStep(3);
     }
   };
@@ -95,12 +172,12 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header & Quick Demo Presets */}
+      {/* Header & Quick Presets */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#1F2038]">업무 단위 등록 (4단계)</h2>
           <p className="text-sm text-slate-600 mt-1">
-            채용 공고가 아닌 명확한 업무 범위, 필요 인시, 완료 조건 체크리스트, 자료 보안 등급을 입력합니다.
+            1인시 소규모 단건부터 40인시 다일 분할까지, 마감 날짜·작업 시간대·요구 역량 레벨·완료 조건을 입력합니다.
           </p>
         </div>
 
@@ -110,14 +187,28 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             onClick={() => loadScenario('default')}
             className="px-3 py-2 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038] whitespace-nowrap"
           >
-            기본 시나리오 (8인시·18시 마감)
+            8인시 당일 마감
+          </button>
+          <button
+            type="button"
+            onClick={() => loadScenario('small1h')}
+            className="px-3 py-2 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#5B49E0] whitespace-nowrap"
+          >
+            1인시 소규모 단건
+          </button>
+          <button
+            type="button"
+            onClick={() => loadScenario('multiday')}
+            className="px-3 py-2 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038] whitespace-nowrap"
+          >
+            모레 마감 2일 배분
           </button>
           <button
             type="button"
             onClick={() => loadScenario('impossible')}
             className="px-3 py-2 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038] whitespace-nowrap"
           >
-            마감 불가 테스트 (13시 마감)
+            마감 불가 (13시)
           </button>
           <button
             type="button"
@@ -218,9 +309,6 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 </select>
               </div>
             </div>
-            <p className="text-xs text-slate-500">
-              ※ 선택한 업무 유형({task.taskType})이 매칭 점수의 유사 업무 평판과 인재 평판 화면의 "유사 업무 평가" 필터에 반영됩니다.
-            </p>
 
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-600">
@@ -234,7 +322,6 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               />
             </div>
 
-            {/* Data Type Quick Preview */}
             <div className="p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-slate-600">현재 선택된 자료 보안 등급</p>
@@ -249,88 +336,331 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
 
         {step === 2 && (
           <div className="space-y-6">
-            <h3 className="text-base font-bold text-[#1F2038]">2단계. 필요 인시 · 마감 · 필수 역량 설정</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-600">
-                  필요 인시 (총 투입 시간)
-                </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="range"
-                    min={2}
-                    max={12}
-                    value={task.requiredHours}
-                    onChange={(e) =>
-                      onChangeTask({ ...task, requiredHours: Number(e.target.value) })
-                    }
-                    className="flex-1 accent-[#5B49E0]"
-                  />
-                  <span className="text-base font-bold text-[#5B49E0] tabular-nums w-14 text-right">
-                    {task.requiredHours}인시
+            <h3 className="text-base font-bold text-[#1F2038]">
+              2단계. 필요 인시(1~40h) · 마감 날짜·시간 · 역량 레벨 설정
+            </h3>
+
+            {/* 1. Required Hours (1~40, +/- + number input) + Budget Cap */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="p-4 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#1F2038]">
+                    필요 인시 (최소 1인시 ~ 최대 40인시)
+                  </label>
+                  <span className="text-xs font-bold text-[#5B49E0]">
+                    {task.requiredHours <= 2
+                      ? '1~2인시: 단독 수행 우선 추천'
+                      : '3인시 이상: 부족 시간 조합 추천'}
                   </span>
                 </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applyHours(task.requiredHours - 1)}
+                    className="w-10 h-10 rounded-xl bg-white border border-slate-200 hover:border-[#5B49E0] flex items-center justify-center text-[#1F2038]"
+                    aria-label="필요 인시 1시간 줄이기"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <input
+                    type="number"
+                    min={0}
+                    max={40}
+                    value={hoursInputRaw}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHoursInputRaw(val);
+                      const num = Number(val);
+                      if (val === '' || Number.isNaN(num) || num < 1) {
+                        setHoursWarning('최소 1인시부터 등록할 수 있습니다.');
+                      } else {
+                        setHoursWarning(null);
+                        onChangeTask({ ...task, requiredHours: Math.min(40, Math.round(num)) });
+                      }
+                    }}
+                    className="w-24 text-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-base font-bold text-[#5B49E0] tabular-nums"
+                  />
+                  <span className="text-sm font-bold text-[#1F2038]">인시</span>
+                  <button
+                    type="button"
+                    onClick={() => applyHours(task.requiredHours + 1)}
+                    className="w-10 h-10 rounded-xl bg-white border border-slate-200 hover:border-[#5B49E0] flex items-center justify-center text-[#1F2038]"
+                    aria-label="필요 인시 1시간 늘리기"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {hoursWarning && (
+                  <p className="text-xs font-bold text-red-700" role="alert">
+                    {hoursWarning}
+                  </p>
+                )}
+
+                {task.requiredHours <= 2 && (
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    ※ 1인시 소규모 업무는 단독 1명으로 매칭됩니다. 소규모 단건은 인건비 대비 플랫폼 이용료 비중을
+                    함께 확인해 주세요.
+                  </p>
+                )}
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-600">
-                  희망 마감 시각 (당일 기준)
-                </label>
-                <select
-                  value={task.deadlineHour}
-                  onChange={(e) =>
-                    onChangeTask({ ...task, deadlineHour: Number(e.target.value) })
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-sm font-medium text-[#1F2038] tabular-nums"
-                >
-                  {[12, 13, 14, 15, 16, 17, 18, 19, 20].map((h) => (
-                    <option key={h} value={h}>
-                      당일 {h}:00 마감
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-600">
-                  인력 보수 예산 상한 (이용료 별도)
+              <div className="p-4 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
+                <label className="block text-xs font-bold text-[#1F2038]">
+                  인력 보수 예산 상한 (플랫폼 이용료 별도)
                 </label>
                 <input
                   type="number"
                   step={10000}
-                  min={50000}
+                  min={20000}
                   value={task.budgetCap}
                   onChange={(e) =>
                     onChangeTask({ ...task, budgetCap: Number(e.target.value) || 0 })
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-sm font-semibold text-[#1F2038] tabular-nums"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-[#1F2038] tabular-nums"
                 />
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  참고 단가 기준: {task.requiredHours}인시 × 약 18,000~20,000원 ={' '}
+                  {formatKRW(task.requiredHours * 18500)} 내외
+                </p>
               </div>
             </div>
 
-            <div className="space-y-2.5">
-              <label className="block text-xs font-semibold text-slate-600">
-                필수 역량 선택 (선택된 역량 기준으로 매칭 엔진이 후보를 필터링합니다)
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {AVAILABLE_SKILLS.map((skill) => {
-                  const selected = task.requiredSkills.includes(skill);
+            {/* 2. Deadline Date + Time Window (§5-4) */}
+            <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#5B49E0]" />
+                  <h4 className="text-sm font-bold text-[#1F2038]">마감 날짜 및 작업 가능 시간대 (30일 이내)</h4>
+                </div>
+                <span className="text-xs font-bold text-[#5B49E0] tabular-nums">
+                  선택 마감: {formatShortDateKR(task.deadlineDate)} {task.deadlineHour}:00까지
+                </span>
+              </div>
+
+              {/* Quick Date Buttons */}
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'today' as const, label: '오늘', date: BASE_TODAY_DATE },
+                  { id: 'tomorrow' as const, label: '내일', date: tomorrowDate },
+                  { id: 'friday' as const, label: '다음 금요일', date: fridayDate },
+                  { id: 'custom' as const, label: '직접 선택', date: task.deadlineDate },
+                ].map((q) => {
+                  const active =
+                    q.id === 'custom'
+                      ? dateQuickMode === 'custom'
+                      : task.deadlineDate === q.date && dateQuickMode !== 'custom';
                   return (
                     <button
-                      key={skill}
+                      key={q.id}
                       type="button"
-                      onClick={() => toggleSkill(skill)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
-                        selected
+                      onClick={() => {
+                        setDateQuickMode(q.id);
+                        if (q.id !== 'custom') {
+                          onChangeTask({ ...task, deadlineDate: q.date });
+                        }
+                      }}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                        active
                           ? 'bg-[#5B49E0] border-[#5B49E0] text-white'
                           : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
                       }`}
                     >
-                      {skill}
+                      {q.label}
                     </button>
                   );
                 })}
+
+                <input
+                  type="date"
+                  min={BASE_TODAY_DATE}
+                  max={maxDate}
+                  value={task.deadlineDate}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    setDateQuickMode('custom');
+                    onChangeTask({ ...task, deadlineDate: e.target.value });
+                  }}
+                  aria-label="마감 날짜 선택"
+                  className="rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-1.5 text-xs font-semibold text-[#1F2038] tabular-nums"
+                />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
+                <label className="space-y-1 text-xs">
+                  <span className="block font-semibold text-slate-600">마감 시각 (1시간 단위)</span>
+                  <select
+                    value={task.deadlineHour}
+                    onChange={(e) =>
+                      onChangeTask({ ...task, deadlineHour: Number(e.target.value) })
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-2 text-xs font-semibold text-[#1F2038] tabular-nums"
+                  >
+                    {[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map((h) => (
+                      <option key={h} value={h}>
+                        {h}:00 마감
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-xs">
+                  <span className="block font-semibold text-slate-600">작업 시작 허용</span>
+                  <select
+                    value={task.workStartHour}
+                    onChange={(e) =>
+                      onChangeTask({
+                        ...task,
+                        workStartHour: Math.min(Number(e.target.value), task.workEndHour - 1),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-2 text-xs font-semibold text-[#1F2038] tabular-nums"
+                  >
+                    {[9, 10, 11, 12, 13, 14].map((h) => (
+                      <option key={h} value={h}>
+                        {h}:00부터
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-xs">
+                  <span className="block font-semibold text-slate-600">일일 작업 종료 허용</span>
+                  <select
+                    value={task.workEndHour}
+                    onChange={(e) =>
+                      onChangeTask({
+                        ...task,
+                        workEndHour: Math.max(Number(e.target.value), task.workStartHour + 1),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-2 text-xs font-semibold text-[#1F2038] tabular-nums"
+                  >
+                    {[15, 16, 17, 18, 19, 20, 21].map((h) => (
+                      <option key={h} value={h}>
+                        {h}:00까지
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex items-center gap-2 pt-5 text-xs font-semibold text-[#1F2038] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={task.includeWeekends}
+                    onChange={(e) =>
+                      onChangeTask({ ...task, includeWeekends: e.target.checked })
+                    }
+                    className="rounded accent-[#5B49E0]"
+                  />
+                  <span>주말(토·일) 작업 포함</span>
+                </label>
+              </div>
+            </div>
+
+            {/* 3. Required Skills & Min Skill Level */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-7 space-y-2.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  필수 역량 선택 (선택된 역량 기준으로 매칭 엔진이 후보를 필터링합니다)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {AVAILABLE_SKILLS.map((skill) => {
+                    const selected = task.requiredSkills.includes(skill);
+                    return (
+                      <button
+                        key={skill}
+                        type="button"
+                        onClick={() => toggleSkill(skill)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
+                          selected
+                            ? 'bg-[#5B49E0] border-[#5B49E0] text-white'
+                            : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
+                        }`}
+                      >
+                        {skill}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-600">
+                    요구 직무 역량 레벨 (Lv.1~5)
+                  </label>
+                  <SkillLevelBadge level={task.minSkillLevel} compact />
+                </div>
+                <select
+                  value={task.minSkillLevel}
+                  onChange={(e) =>
+                    onChangeTask({
+                      ...task,
+                      minSkillLevel: Number(e.target.value) as SkillLevelNum,
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-xs font-semibold text-[#1F2038]"
+                >
+                  {SKILL_LEVEL_CRITERIA.map((m) => (
+                    <option key={m.level} value={m.level}>
+                      Lv.{m.level} {m.name} 이상 — {m.summary}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* 4. Live Matching Candidate Preview & Tight-Deadline Comparison */}
+            <div className="p-4 rounded-2xl bg-[#1F2038] text-white space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#D9F98F]">
+                  <Layers className="w-4 h-4" />
+                  <span>실시간 매칭 가능 여부 미리보기</span>
+                </div>
+                <span className="text-xs font-bold tabular-nums">
+                  충족 후보 조합 {liveMatching.combinations.length}개 · 마감 내 확보 가능{' '}
+                  {liveMatching.maxAvailableHoursBeforeDeadline}시간
+                </span>
+              </div>
+
+              {liveMatching.combinations.length > 0 ? (
+                <p className="text-xs text-slate-200">
+                  현재 조건({task.requiredHours}인시, {formatShortDateKR(task.deadlineDate)}{' '}
+                  {task.deadlineHour}:00 마감, Lv.{task.minSkillLevel}+)으로 추천 조합{' '}
+                  <strong>{liveMatching.combinations[0].label}</strong> 구성이 가능합니다.
+                </p>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  <p className="text-amber-300 font-semibold">
+                    현재 마감 조건 내에서는 {task.requiredHours}인시 확보가 부족합니다(최대{' '}
+                    {liveMatching.maxAvailableHoursBeforeDeadline}시간).
+                  </p>
+                  {extendedComparison && extendedComparison.combinations.length > 0 && (
+                    <div className="p-3 rounded-xl bg-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <span className="text-slate-200 tabular-nums">
+                        비교: 마감일을 모레({formatShortDateKR(addDaysISO(BASE_TODAY_DATE, 2))} 18:00)로 연장하면
+                        후보 조합 {extendedComparison.combinations.length}개 확보 가능
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDateQuickMode('custom');
+                          onChangeTask({
+                            ...task,
+                            deadlineDate: addDaysISO(BASE_TODAY_DATE, 2),
+                            deadlineHour: 18,
+                          });
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#D9F98F] text-[#1F2038] font-bold whitespace-nowrap self-start sm:self-auto"
+                      >
+                        모레 18시로 연장 적용
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -341,7 +671,6 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               3단계. 완료 조건 체크리스트 및 자료 보안 분류
             </h3>
 
-            {/* Completion Checklist */}
             <div className="space-y-3">
               <label className="block text-xs font-semibold text-slate-600">
                 완료 조건 체크리스트 (검수 단계에 자동 연동됩니다)
@@ -389,7 +718,6 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               </div>
             </div>
 
-            {/* Data Security Classification (§5-4 & §5-9) */}
             <div className="pt-4 border-t border-slate-100 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
@@ -460,7 +788,6 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 })}
               </div>
 
-              {/* Conditional Checklist */}
               {grade === '조건부' && (
                 <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3">
                   <div className="flex items-center gap-2 text-amber-900 text-sm font-bold">
@@ -523,7 +850,6 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 </div>
               )}
 
-              {/* Confidential Block Banner */}
               {grade === '제외' && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-300 space-y-2">
                   <div className="flex items-center gap-2 text-red-900 text-sm font-bold">
@@ -606,13 +932,13 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               <div>
                 <p className="text-xs text-slate-500">필요 인시 / 마감</p>
                 <p className="text-sm font-bold text-[#1F2038] mt-0.5 tabular-nums">
-                  {task.requiredHours}인시 · {task.deadlineHour}:00
+                  {task.requiredHours}인시 · {formatShortDateKR(task.deadlineDate)} {task.deadlineHour}:00
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">예산 상한</p>
+                <p className="text-xs text-slate-500">요구 역량 / 예산</p>
                 <p className="text-sm font-bold text-[#1F2038] mt-0.5 tabular-nums">
-                  {formatKRW(task.budgetCap)}
+                  Lv.{task.minSkillLevel}+ · {formatKRW(task.budgetCap)}
                 </p>
               </div>
               <div>
@@ -646,8 +972,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
           {step < 4 ? (
             <button
               type="button"
+              disabled={Boolean(hoursWarning)}
               onClick={() => setStep((s) => Math.min(4, s + 1))}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] disabled:bg-slate-300 text-white text-sm font-semibold transition-colors whitespace-nowrap"
             >
               <span>다음 단계</span>
               <ArrowRight className="w-4 h-4" />
@@ -655,11 +982,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
           ) : (
             <button
               type="button"
-              disabled={isBlocked || !canProceedConditional}
+              disabled={isBlocked || !canProceedConditional || Boolean(hoursWarning)}
               onClick={onCompleteRegistration}
               className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors whitespace-nowrap"
             >
-              <span>AI 시간 조합 매칭 실행</span>
+              <span>{task.requiredHours === 1 ? '1인시 단독 매칭 실행' : 'AI 시간 조합 매칭 실행'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           )}

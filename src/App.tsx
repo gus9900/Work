@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CompanyReview,
+  ContractState,
   ContractType,
   InterimSubmission,
   ManagementStage,
@@ -9,12 +10,15 @@ import {
   PricingPlan,
   RevisionEntry,
   Talent,
+  TalentMenuId,
   TalentReview,
   TaskProduct,
   TaskRequest,
   UserMode,
 } from './types/iljogak';
 import {
+  addDaysISO,
+  BASE_TODAY_DATE,
   DEFAULT_DEMO_TASK,
   INITIAL_OFFERED_TASKS,
   INITIAL_REVISIONS,
@@ -23,8 +27,10 @@ import {
   TASK_PRODUCTS,
 } from './data/mockData';
 import { INITIAL_COMPANY_REVIEWS, INITIAL_TALENT_REVIEWS } from './data/reviewData';
-import { runRuleBasedMatching } from './utils/matchingEngine';
+import { getTalentSkillLevelForTask, runRuleBasedMatching } from './utils/matchingEngine';
+import { VoiceCommandRule } from './utils/voiceCommands';
 import { LayoutShell } from './components/LayoutShell';
+import { VoiceCommandModal } from './components/VoiceCommandModal';
 import { DashboardView } from './views/DashboardView';
 import { StoreView } from './views/StoreView';
 import { PricingView } from './views/PricingView';
@@ -38,15 +44,30 @@ import { SimulatorView } from './views/SimulatorView';
 import { GuideView } from './views/GuideView';
 import { TalentWorkspaceView } from './views/TalentWorkspaceView';
 
+function buildSnapshotKey(task: TaskRequest, contractType: ContractType): string {
+  return `${task.title}|${task.requiredHours}|${task.deadlineDate}|${task.deadlineHour}|${contractType}`;
+}
+
+function nextVersion(ver: string): string {
+  const parts = ver.replace('v', '').split('.').map(Number);
+  const minor = (parts[1] ?? 0) + 1;
+  return `v${parts[0] ?? 1}.${minor}`;
+}
+
 export default function App() {
   const [activeMenu, setActiveMenu] = useState<MenuId>('dashboard');
   const [userMode, setUserMode] = useState<UserMode>('company');
+  const [menuDrawerOpen, setMenuDrawerOpen] = useState<boolean>(false);
+  const [voiceModalOpen, setVoiceModalOpen] = useState<boolean>(false);
+  const [isAppMode, setIsAppMode] = useState<boolean>(false);
+
+  const [talents, setTalents] = useState<Talent[]>(TALENTS);
   const [task, setTask] = useState<TaskRequest>(DEFAULT_DEMO_TASK);
   const [selectedComboIndex, setSelectedComboIndex] = useState<number>(0);
   const [manualReplacements, setManualReplacements] = useState<Record<string, Talent>>({});
   const [contractType, setContractType] = useState<ContractType>('independent');
   const [managementStage, setManagementStage] = useState<ManagementStage>(4);
-  const [submissions, setSubmissions] = useState<InterimSubmission[]>(INITIAL_SUBMISSIONS);
+  const [submissions] = useState<InterimSubmission[]>(INITIAL_SUBMISSIONS);
   const [revisions, setRevisions] = useState<RevisionEntry[]>(INITIAL_REVISIONS);
   const [offeredTasks, setOfferedTasks] = useState<OfferedTaskItem[]>(INITIAL_OFFERED_TASKS);
   const [reviews, setReviews] = useState<TalentReview[]>(INITIAL_TALENT_REVIEWS);
@@ -54,15 +75,106 @@ export default function App() {
   const [selectedReputationTalentId, setSelectedReputationTalentId] = useState<string>('t-a');
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
+  const [contractState, setContractState] = useState<ContractState>(() => ({
+    version: 'v1.0',
+    snapshotKey: buildSnapshotKey(DEFAULT_DEMO_TASK, 'independent'),
+    companySignature: null,
+    talentSignature: null,
+    registered: false,
+    invalidatedNotice: null,
+    history: [
+      {
+        timestamp: '2026-11-28 09:10',
+        event: '표준 계약서 초안 생성',
+        version: 'v1.0',
+      },
+    ],
+  }));
+
+  const activateHiddenDemo = useCallback(() => {
+    setTask({ ...DEFAULT_DEMO_TASK });
+    setSelectedComboIndex(0);
+    setManualReplacements({});
+    setContractType('independent');
+    setManagementStage(4);
+    setRevisions(INITIAL_REVISIONS);
+    setReviews(INITIAL_TALENT_REVIEWS);
+    setSelectedReputationTalentId('t-a');
+    setUserMode('company');
+    setActiveMenu('matching');
+    setDemoNotice(
+      '숨겨진 데모 프리셋("공개 제품 자료 정리 100건 · 8인시 · 당일 18시 마감")이 자동 입력되었습니다.'
+    );
+    window.setTimeout(() => setDemoNotice(null), 5000);
+  }, []);
+
+  // Detect ?app=1 / standalone PWA & ?demo=1 + Ctrl+Shift+D shortcut (§5-1, §5-14, §8)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const standaloneMatch =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
+
+    if (params.get('app') === '1' || standaloneMatch) {
+      setIsAppMode(true);
+    }
+
+    if (params.get('demo') === '1') {
+      activateHiddenDemo();
+    }
+
+    const handleGlobalKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === 'D') {
+        e.preventDefault();
+        activateHiddenDemo();
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKey);
+    return () => window.removeEventListener('keydown', handleGlobalKey);
+  }, [activateHiddenDemo]);
+
+  // Auto-invalidate electronic signatures if contract terms/task change (§5-8)
+  useEffect(() => {
+    const nextSnap = buildSnapshotKey(task, contractType);
+    setContractState((prev) => {
+      if (prev.snapshotKey === nextSnap) return prev;
+      if (!prev.companySignature && !prev.talentSignature) {
+        return { ...prev, snapshotKey: nextSnap };
+      }
+      const nextVer = nextVersion(prev.version);
+      return {
+        version: nextVer,
+        snapshotKey: nextSnap,
+        companySignature: null,
+        talentSignature: null,
+        registered: false,
+        invalidatedNotice: `업무 조건 또는 계약 유형이 변경되어 기존 서명(${prev.version})이 무효화되었습니다. ${nextVer} 계약서에 다시 서명해 주세요.`,
+        history: [
+          {
+            timestamp: new Date().toLocaleTimeString('ko-KR', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            event: '계약 조건 수정으로 기존 서명 무효화 및 버전 갱신',
+            version: nextVer,
+          },
+          ...prev.history,
+        ],
+      };
+    });
+  }, [task, contractType]);
+
   const featuredProducts = useMemo(
     () => TASK_PRODUCTS.filter((p) => p.featuredOnDashboard),
     []
   );
 
   const matchingAnalysis = useMemo(
-    () => runRuleBasedMatching(task, TALENTS, reviews),
-    [task, reviews]
+    () => runRuleBasedMatching(task, talents, reviews),
+    [task, talents, reviews]
   );
+
   const activeCombo =
     matchingAnalysis.combinations[selectedComboIndex] ?? matchingAnalysis.combinations[0];
 
@@ -76,9 +188,17 @@ export default function App() {
         ...m,
         talent: rep,
         estimatedPay: m.hours * rep.hourlyRate,
+        matchedSkillLevel: getTalentSkillLevelForTask(rep, task),
       };
     });
-  }, [activeCombo, manualReplacements]);
+  }, [activeCombo, manualReplacements, task]);
+
+  // Switch user mode -> jump directly to mode's Home (§4-1 & §4-2)
+  const handleChangeUserMode = (nextMode: UserMode) => {
+    setUserMode(nextMode);
+    setMenuDrawerOpen(false);
+    setActiveMenu(nextMode === 'company' ? 'dashboard' : 'talent_home');
+  };
 
   const handleSelectProduct = (product: TaskProduct) => {
     setTask({
@@ -90,8 +210,12 @@ export default function App() {
       requiredHours: product.requiredHours,
       deadlineDate: DEFAULT_DEMO_TASK.deadlineDate,
       deadlineHour: product.defaultDeadlineHour,
+      workStartHour: 9,
+      workEndHour: 18,
+      includeWeekends: product.requiredHours === 1,
       budgetCap: product.estimatedPay + 20000,
       requiredSkills: [...product.requiredSkills],
+      minSkillLevel: product.minSkillLevel,
       checklist: product.defaultChecklist.map((label, idx) => ({
         id: `chk-${product.id}-${idx}`,
         label,
@@ -115,24 +239,6 @@ export default function App() {
     setTask(updated);
     setSelectedComboIndex(0);
     setManualReplacements({});
-  };
-
-  const handleStartDemo = () => {
-    setTask({ ...DEFAULT_DEMO_TASK });
-    setSelectedComboIndex(0);
-    setManualReplacements({});
-    setContractType('independent');
-    setManagementStage(4);
-    setSubmissions(INITIAL_SUBMISSIONS);
-    setRevisions(INITIAL_REVISIONS);
-    setReviews(INITIAL_TALENT_REVIEWS);
-    setSelectedReputationTalentId('t-a');
-    setUserMode('company');
-    setActiveMenu('matching');
-    setDemoNotice(
-      '기본 데모 시나리오("공개 제품 자료 정리 100건 · 8인시 · 당일 18시 마감")가 자동 입력되었습니다.'
-    );
-    window.setTimeout(() => setDemoNotice(null), 5000);
   };
 
   const handleReplaceMember = (slotKey: string, replacement: Talent) => {
@@ -177,8 +283,118 @@ export default function App() {
     ]);
   };
 
-  const handleRespondOffer = (id: string, status: '수락' | '거절') => {
+  const handleCompanySign = (dataUrl: string) => {
+    const nowStr = new Date().toLocaleTimeString('ko-KR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    setContractState((prev) => ({
+      ...prev,
+      invalidatedNotice: null,
+      companySignature: {
+        signerRole: 'company',
+        signerAlias: '김해 정밀부품 제조 소기업',
+        signedAt: nowStr,
+        version: prev.version,
+        dataUrl,
+      },
+      history: [
+        { timestamp: nowStr, event: '기업 담당자 전자서명 완료', version: prev.version },
+        ...prev.history,
+      ],
+    }));
+  };
+
+  const handleRespondOffer = (id: string, status: '수락' | '거절', signatureDataUrl?: string) => {
     setOfferedTasks((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
+    if (status === '수락' && signatureDataUrl) {
+      const nowStr = new Date().toLocaleTimeString('ko-KR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setContractState((prev) => ({
+        ...prev,
+        invalidatedNotice: null,
+        talentSignature: {
+          signerRole: 'talent',
+          signerAlias: '인재 A',
+          signedAt: nowStr,
+          version: prev.version,
+          dataUrl: signatureDataUrl,
+        },
+        history: [
+          { timestamp: nowStr, event: '인재 A 수락 전자서명 완료', version: prev.version },
+          ...prev.history,
+        ],
+      }));
+    }
+  };
+
+  const handleUpdateTalentWeeklyHours = (talentId: string, dayOfWeek: number, hours: number[]) => {
+    setTalents((prev) =>
+      prev.map((t) =>
+        t.id === talentId
+          ? {
+              ...t,
+              availableHoursByDayOfWeek: {
+                ...t.availableHoursByDayOfWeek,
+                [dayOfWeek]: hours,
+              },
+            }
+          : t
+      )
+    );
+  };
+
+  const handleUpdateTalentDateException = (
+    talentId: string,
+    dateStr: string,
+    hours: number[] | null
+  ) => {
+    setTalents((prev) =>
+      prev.map((t) => {
+        if (t.id !== talentId) return t;
+        const nextEx = { ...t.dateExceptions };
+        if (hours === null) {
+          delete nextEx[dateStr];
+        } else {
+          nextEx[dateStr] = hours;
+        }
+        return { ...t, dateExceptions: nextEx };
+      })
+    );
+  };
+
+  const handleExecuteVoiceRule = (rule: VoiceCommandRule) => {
+    if (rule.actionType === 'open_menu') {
+      setMenuDrawerOpen(true);
+      return;
+    }
+
+    if (rule.actionType === 'navigate' && rule.targetMenu) {
+      if (rule.id === 'vc-home') {
+        setActiveMenu(userMode === 'company' ? 'dashboard' : 'talent_home');
+      } else {
+        if (rule.requiredMode && rule.requiredMode !== userMode) {
+          setUserMode(rule.requiredMode);
+        }
+        setActiveMenu(rule.targetMenu);
+      }
+      return;
+    }
+
+    if (rule.actionType === 'set_tomorrow_3pm_deadline') {
+      const nextDate = addDaysISO(BASE_TODAY_DATE, 1);
+      setTask((prev) => ({
+        ...prev,
+        deadlineDate: nextDate,
+        deadlineHour: 15,
+      }));
+      setUserMode('company');
+      setActiveMenu('matching');
+      setDemoNotice('음성 명령 적용: 마감 일시가 내일 15:00로 변경되었습니다.');
+      window.setTimeout(() => setDemoNotice(null), 4000);
+    }
   };
 
   const handleSelectPlanFromPricing = (plan: PricingPlan) => {
@@ -211,13 +427,21 @@ export default function App() {
     setCompanyReviews((prev) => [newCompRev, ...prev]);
   };
 
+  const talentActiveTab: TalentMenuId =
+    activeMenu.startsWith('talent_') || activeMenu === 'guide'
+      ? (activeMenu as TalentMenuId)
+      : 'talent_home';
+
   return (
     <LayoutShell
       activeMenu={activeMenu}
       onSelectMenu={setActiveMenu}
       userMode={userMode}
-      onChangeUserMode={setUserMode}
-      onStartDemo={handleStartDemo}
+      onChangeUserMode={handleChangeUserMode}
+      menuDrawerOpen={menuDrawerOpen}
+      onSetMenuDrawerOpen={setMenuDrawerOpen}
+      isAppMode={isAppMode}
+      onOpenVoiceModal={() => setVoiceModalOpen(true)}
     >
       {demoNotice && (
         <div
@@ -235,14 +459,24 @@ export default function App() {
         </div>
       )}
 
-      {userMode === 'talent' ? (
+      {activeMenu === 'guide' ? (
+        <GuideView onNavigate={setActiveMenu} />
+      ) : userMode === 'talent' ? (
         <TalentWorkspaceView
+          activeTab={talentActiveTab}
+          onNavigate={setActiveMenu}
+          talents={talents}
+          onUpdateTalentWeeklyHours={handleUpdateTalentWeeklyHours}
+          onUpdateTalentDateException={handleUpdateTalentDateException}
           offeredTasks={offeredTasks}
           onRespondOffer={handleRespondOffer}
           reviews={reviews}
           onReplyReview={handleReplyReview}
           onReportReview={handleReportReview}
           onAddCompanyReview={handleAddCompanyReview}
+          contractState={contractState}
+          task={task}
+          managementStage={managementStage}
         />
       ) : (
         <>
@@ -251,9 +485,10 @@ export default function App() {
               featuredProducts={featuredProducts}
               currentTask={task}
               managementStage={managementStage}
+              isAppMode={isAppMode}
+              onOpenVoiceModal={() => setVoiceModalOpen(true)}
               onSelectProduct={handleSelectProduct}
               onNavigate={setActiveMenu}
-              onStartDemo={handleStartDemo}
             />
           )}
 
@@ -285,6 +520,8 @@ export default function App() {
           {activeMenu === 'registration' && (
             <RegistrationView
               task={task}
+              talents={talents}
+              reviews={reviews}
               onChangeTask={handleChangeTask}
               onCompleteRegistration={() => {
                 setManagementStage(2);
@@ -296,6 +533,7 @@ export default function App() {
           {activeMenu === 'matching' && (
             <MatchingView
               task={task}
+              talents={talents}
               reviews={reviews}
               onChangeTask={handleChangeTask}
               selectedComboIndex={selectedComboIndex}
@@ -316,7 +554,7 @@ export default function App() {
 
           {activeMenu === 'reputation' && (
             <ReputationView
-              talents={TALENTS}
+              talents={talents}
               selectedTalentId={selectedReputationTalentId}
               onSelectTalentId={setSelectedReputationTalentId}
               currentTask={task}
@@ -337,7 +575,24 @@ export default function App() {
               assignedMembers={activeMembers}
               contractType={contractType}
               onChangeContractType={setContractType}
+              contractState={contractState}
+              onCompanySign={handleCompanySign}
               onConfirmAndGoToManagement={() => {
+                setContractState((prev) => ({
+                  ...prev,
+                  registered: true,
+                  history: [
+                    {
+                      timestamp: new Date().toLocaleTimeString('ko-KR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }),
+                      event: '전자서명 계약서 등록 확정 (업무 관리 전환)',
+                      version: prev.version,
+                    },
+                    ...prev.history,
+                  ],
+                }));
                 setManagementStage(4);
                 setActiveMenu('management');
               }}
@@ -347,6 +602,7 @@ export default function App() {
           {activeMenu === 'management' && (
             <ManagementView
               task={task}
+              talents={talents}
               onToggleChecklist={handleToggleChecklist}
               assignedMembers={activeMembers}
               stage={managementStage}
@@ -355,6 +611,8 @@ export default function App() {
               revisions={revisions}
               onAddRevision={handleAddRevision}
               onApplyAbsenceReplacement={handleApplyAbsenceReplacement}
+              contractState={contractState}
+              onGoToContract={() => setActiveMenu('contract')}
               onGoToReputationWrite={() => {
                 if (activeMembers[0]) {
                   setSelectedReputationTalentId(activeMembers[0].talent.id);
@@ -365,10 +623,15 @@ export default function App() {
           )}
 
           {activeMenu === 'simulator' && <SimulatorView />}
-
-          {activeMenu === 'guide' && <GuideView onNavigate={setActiveMenu} />}
         </>
       )}
+
+      <VoiceCommandModal
+        isOpen={voiceModalOpen}
+        isAppMode={isAppMode}
+        onClose={() => setVoiceModalOpen(false)}
+        onExecuteRule={handleExecuteVoiceRule}
+      />
     </LayoutShell>
   );
 }
