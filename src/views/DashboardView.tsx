@@ -177,7 +177,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div>
             <h3 className="text-xl font-bold text-[#1F2038]">어떤 업무가 필요하세요?</h3>
             <p className="text-sm text-slate-600 mt-1">
-              원격(사무·자료, 홍보, 온라인 판매)부터 현장 방문(포장, 제품 검수)까지 5개 유형과 대표 상품 4종입니다.
+              원격(사무, 홍보, 온라인 판매)부터 현장 방문(포장, 제품 검수)까지 4대 카테고리·6개 업무 유형과 대표 상품 4종입니다.
             </p>
           </div>
           <button
@@ -189,8 +189,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
 
-        {/* 5 Category Shortcut Buttons */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {/* 4 Category Shortcut Buttons */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {TASK_TYPE_TAXONOMY.map((meta) => (
             <button
               key={meta.category}
@@ -214,7 +214,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <TaskTypeBadge category={product.category} workMode={product.workMode} compact />
+                  <div className="flex flex-wrap items-center gap-1">
+                    <TaskTypeBadge
+                      category={product.category}
+                      taskType={product.taskType}
+                      workMode={product.workMode}
+                      compact
+                    />
+                    {product.isPackInspectBundle && (
+                      <TaskTypeBadge category="포장" taskType="제품 검수" compact />
+                    )}
+                  </div>
                   <SecurityGradeIndicator grade={product.securityGrade} size="sm" />
                 </div>
                 <h4 className="text-base font-bold text-[#1F2038]">{product.title}</h4>

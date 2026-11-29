@@ -19,6 +19,7 @@ import {
   TaskRequest,
 } from '../types/iljogak';
 import { formatShortDateKR } from '../data/mockData';
+import { includesNightHours } from '../utils/matchingEngine';
 import { formatKRW, TaskTypeBadge } from '../components/CommonUI';
 import { SignaturePad } from '../components/SignaturePad';
 
@@ -57,6 +58,7 @@ export const ContractView: React.FC<ContractViewProps> = ({
     c1: true,
     c2: true,
     c3: true,
+    night1: true,
     onsite1: true,
     onsite2: true,
     onsite3: true,
@@ -96,6 +98,17 @@ export const ContractView: React.FC<ContractViewProps> = ({
           { id: 'c3', label: '검수 이의 제기 및 분쟁 조정 절차 안내 포함 여부 점검 항목' },
         ];
 
+  const hasNightHours = includesNightHours(task.workStartHour, task.workEndHour);
+
+  const nightChecklistItems = hasNightHours
+    ? [
+        {
+          id: 'night1',
+          label: '[야간 점검] 22:00–06:00 야간·새벽 시간 포함 — 야간 근무 관련 법정 요건 확인 필요',
+        },
+      ]
+    : [];
+
   const onsiteChecklistItems =
     task.workMode === '현장 방문'
       ? [
@@ -109,7 +122,11 @@ export const ContractView: React.FC<ContractViewProps> = ({
         ]
       : [];
 
-  const inspectionItems = [...baseInspectionItems, ...onsiteChecklistItems];
+  const inspectionItems = [
+    ...baseInspectionItems,
+    ...nightChecklistItems,
+    ...onsiteChecklistItems,
+  ];
 
   const totalRecentHours = assignedMembers.reduce(
     (sum, m) => sum + m.talent.recentHoursWithDemoCompany,
@@ -194,11 +211,26 @@ export const ContractView: React.FC<ContractViewProps> = ({
           <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-bold">
-              현장 방문 업무 안내 ({task.workRegion ?? '지정 작업장'} · {task.category})
+              현장 방문 업무 안내 ({task.workRegion ?? '지정 작업장'} · {task.taskType})
             </p>
             <p className="leading-relaxed">
               현장 방문 업무 안내: 지정 장소·시각 작업 특성상 근로형(시간제 근로계약)에 가까울 수 있으므로 아래
               계약 실질 판단 문항(4문항)과 현장 안전·파손 책임 점검 항목을 꼭 확인하세요.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Night Hours Legal Check Warning */}
+      {hasNightHours && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-start gap-2.5 text-xs text-amber-950">
+          <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">야간 근무 관련 법정 요건 확인 필요</p>
+            <p className="leading-relaxed">
+              작업 허용 시간대({String(task.workStartHour).padStart(2, '0')}:00–
+              {String(task.workEndHour).padStart(2, '0')}:00)에 22:00–06:00 야간·새벽 시간이 포함되어 있습니다.
+              시간제 근로형으로 계약할 경우 야간근로 가산수당·휴게시간·사전 동의 등 법정 요건을 확인하시기 바랍니다.
             </p>
           </div>
         </div>
@@ -502,7 +534,15 @@ export const ContractView: React.FC<ContractViewProps> = ({
             </p>
             <p className="text-slate-600 mt-0.5">{task.title}</p>
             <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-              <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+              <TaskTypeBadge
+                category={task.category}
+                taskType={task.taskType}
+                workMode={task.workMode}
+                compact
+              />
+              {task.isPackInspectBundle && (
+                <TaskTypeBadge category="포장" taskType="제품 검수" compact />
+              )}
               {task.workMode === '현장 방문' && (
                 <span className="text-[11px] font-semibold text-slate-600">
                   ({task.workRegion ?? '김해·창원'} 작업장)

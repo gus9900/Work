@@ -146,7 +146,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
   }, [scopedReviews]);
 
   const packSubAverages = useMemo(() => {
-    const list = summary.publicReviews.filter((r) => r.taskType === '제품 포장' && r.criteria.packaging);
+    const list = summary.publicReviews.filter((r) => r.taskType === '포장' && r.criteria.packaging);
     if (list.length === 0) return null;
     const n = list.length;
     const tot = list.reduce(
@@ -299,7 +299,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       rating: avg,
       criteria: {
         ...composerCriteria,
-        ...(currentTask.taskType === '제품 포장' ? { packaging: packSub } : {}),
+        ...(currentTask.taskType === '포장' ? { packaging: packSub } : {}),
         ...(currentTask.taskType === '제품 검수' ? { inspection: inspectSub } : {}),
       },
       comment: filterRes.processedText,
@@ -308,7 +308,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       createdAt: '2026-11-28',
       completedVerified: true,
       evidenceSubmitted:
-        currentTask.taskType === '제품 포장' || currentTask.taskType === '제품 검수',
+        currentTask.taskType === '포장' || currentTask.taskType === '제품 검수',
       wouldRehire: composerRehire,
       status: filterRes.status,
       moderationReason: filterRes.reason,
@@ -426,7 +426,9 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
               {talents
-                .filter((t) => ['t-a', 't-b', 't-c', 't-d', 't-e', 't-m', 't-n', 't-o'].includes(t.id))
+                .filter((t) =>
+                  ['t-a', 't-b', 't-c', 't-d', 't-e', 't-h', 't-i', 't-j', 't-l'].includes(t.id)
+                )
                 .map((t) => {
                 const active = t.id === selectedTalent.id;
                 return (
@@ -445,15 +447,17 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                     }`}
                   >
                     {t.alias}
-                    {t.id === 't-m'
-                      ? ' (포장)'
-                      : t.id === 't-n'
-                        ? ' (검수)'
-                        : t.isNewNoReviews
-                          ? ' (신규)'
-                          : !t.work24Certified
-                            ? ' (미인증)'
-                            : ''}
+                    {t.id === 't-h'
+                      ? ' (포장↑)'
+                      : t.id === 't-i'
+                        ? ' (검수↑)'
+                        : t.id === 't-d'
+                          ? ' (포장·검수)'
+                          : t.isNewNoReviews
+                            ? ' (신규)'
+                            : !t.work24Certified
+                              ? ' (미인증)'
+                              : ''}
                   </button>
                 );
               })}
@@ -749,7 +753,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                   {packSubAverages && (
                     <div className="pt-2 border-t border-slate-100 space-y-2.5">
                       <p className="text-xs font-bold text-amber-900">
-                        제품 포장 전용 세부 지표 평균
+                        포장 전용 세부 지표 평균
                       </p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
                         {packSubAverages.map((item) => (
@@ -818,7 +822,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
 
               <div className="space-y-1 text-xs text-slate-500">
                 <p>※ 적합도 안내는 참고용이며, 최종 배정 판단은 기업 담당자가 결정합니다.</p>
-                {(currentTask.taskType === '제품 포장' || currentTask.taskType === '제품 검수') && (
+                {(currentTask.taskType === '포장' || currentTask.taskType === '제품 검수') && (
                   <p className="font-semibold text-slate-700">
                     ※ 최종 품질 책임은 기업에 있음: 검수·포장 기준표 제시 및 출고 전 최종 승인은 기업 담당자가 확정합니다.
                   </p>
@@ -1215,7 +1219,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                   ))}
                 </div>
 
-                {currentTask.taskType === '제품 포장' && (
+                {currentTask.taskType === '포장' && (
                   <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {(
                       [

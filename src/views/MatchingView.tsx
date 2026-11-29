@@ -23,6 +23,7 @@ import {
   DEFAULT_DEMO_TASK,
   IMPOSSIBLE_DEADLINE_TASK,
   MULTI_DAY_DEMO_TASK,
+  NIGHT_24H_DEMO_TASK,
   PACK_INSPECT_DEMO_TASK,
   SMALL_1H_DEMO_TASK,
   formatShortDateKR,
@@ -30,6 +31,7 @@ import {
 import {
   getTalentHoursForDate,
   getTalentSkillLevelForTask,
+  includesNightHours,
   runRuleBasedMatching,
 } from '../utils/matchingEngine';
 import { formatKRW, SkillLevelBadge, TaskTypeBadge } from '../components/CommonUI';
@@ -74,6 +76,7 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
     slotIdx: number;
   } | null>(null);
   const [selectedTimelineDate, setSelectedTimelineDate] = useState<string | null>(null);
+  const [timelineZoom24h, setTimelineZoom24h] = useState<boolean>(false);
 
   const analysis: MatchingAnalysis = useMemo(
     () => runRuleBasedMatching(task, talents, reviews),
@@ -106,7 +109,9 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
     a.date !== b.date ? b.date.localeCompare(a.date) : b.endHour - a.endHour
   );
   const completionDate = sortedByCompletion[0]?.date ?? task.deadlineDate;
-  const completionHour = sortedByCompletion[0]?.endHour ?? task.workStartHour;
+  const completionHour =
+    sortedByCompletion[0]?.endHour ??
+    (task.workStartHour < task.workEndHour ? task.workStartHour : 0);
 
   const isFulfilled = totalAssignedHours >= task.requiredHours;
   const meetsDeadline =
@@ -130,9 +135,46 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
 
   const membersForActiveDate = activeMembers.filter((m) => m.date === activeDateForTimeline);
 
-  const timelineStart = Math.min(9, task.workStartHour);
-  const timelineEnd = Math.max(19, task.deadlineHour + 1, task.workEndHour);
-  const totalSpan = timelineEnd - timelineStart;
+  const is24hWindow = task.workStartHour === 0 && task.workEndHour === 24;
+  let timelineStart = 9;
+  let timelineEnd = 19;
+  if (timelineZoom24h || (is24hWindow && membersForActiveDate.length === 0)) {
+    timelineStart = 0;
+    timelineEnd = 24;
+  } else if (membersForActiveDate.length > 0) {
+    const minM = Math.min(...membersForActiveDate.map((m) => m.startHour));
+    const maxM = Math.max(...membersForActiveDate.map((m) => m.endHour));
+    if (task.workStartHour < task.workEndHour && !is24hWindow) {
+      timelineStart = Math.max(0, Math.min(minM, task.workStartHour));
+      timelineEnd = Math.min(
+        24,
+        Math.max(
+          maxM,
+          task.workEndHour,
+          activeDateForTimeline === task.deadlineDate ? task.deadlineHour + 1 : 0
+        )
+      );
+    } else {
+      timelineStart = Math.max(0, minM - 1);
+      timelineEnd = Math.min(
+        24,
+        Math.max(
+          maxM + 1,
+          minM + 4,
+          activeDateForTimeline === task.deadlineDate && task.deadlineHour >= minM
+            ? Math.min(24, task.deadlineHour + 1)
+            : 0
+        )
+      );
+    }
+  } else if (task.workStartHour < task.workEndHour) {
+    timelineStart = Math.max(0, task.workStartHour);
+    timelineEnd = Math.min(24, Math.max(task.workEndHour, task.deadlineHour + 1));
+  } else {
+    timelineStart = 0;
+    timelineEnd = 24;
+  }
+  const totalSpan = Math.max(1, timelineEnd - timelineStart);
 
   const swapCandidates = useMemo(() => {
     if (!swapModalSlot) return [];
@@ -158,7 +200,8 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
     .map((m) => `${formatShortDateKR(m.date).split('(')[0]} ${m.hours}h`)
     .join(' + ');
 
-  const isPackOrInspect = task.category === '포장' || task.category === '제품 검수';
+  const isPackOrInspect = task.taskType === '포장' || task.taskType === '제품 검수';
+  const hasNightHours = includesNightHours(task.workStartHour, task.workEndHour);
 
   return (
     <div className="space-y-6">
@@ -167,7 +210,15 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#5B49E0]">
             <span>규칙 기반 시간 조합 매칭 결과</span>
-            <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+            <TaskTypeBadge
+              category={task.category}
+              taskType={task.taskType}
+              workMode={task.workMode}
+              compact
+            />
+            {task.isPackInspectBundle && (
+              <TaskTypeBadge category="포장" taskType="제품 검수" compact />
+            )}
             <span>유사 업무 기준: {task.taskType}</span>
           </div>
           <h2 className="text-xl font-bold text-[#1F2038]">{task.title}</h2>
@@ -186,7 +237,9 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
             )}
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">
-              마감: {formatShortDateKR(task.deadlineDate)} {task.deadlineHour}:00
+              허용 {String(task.workStartHour).padStart(2, '0')}:00–
+              {String(task.workEndHour).padStart(2, '0')}:00 · 마감 {formatShortDateKR(task.deadlineDate)}{' '}
+              {String(task.deadlineHour).padStart(2, '0')}:00
             </span>
           </div>
         </div>
@@ -199,7 +252,8 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
               !task.isPackInspectBundle &&
               task.requiredHours === 8 &&
               task.deadlineDate === DEFAULT_DEMO_TASK.deadlineDate &&
-              task.deadlineHour >= 17
+              task.deadlineHour >= 17 &&
+              task.workStartHour === 9
                 ? 'bg-[#1F2038] text-white border-[#1F2038]'
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
@@ -219,6 +273,17 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => onChangeTask({ ...NIGHT_24H_DEMO_TASK })}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
+              task.workStartHour === 22 && task.workEndHour === 6
+                ? 'bg-[#5B49E0] text-white border-[#5B49E0]'
+                : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
+            }`}
+          >
+            야간·새벽(22–06시)
+          </button>
+          <button
+            type="button"
             onClick={() => onChangeTask({ ...SMALL_1H_DEMO_TASK })}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
               task.requiredHours === 1
@@ -233,7 +298,8 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
             onClick={() => onChangeTask({ ...MULTI_DAY_DEMO_TASK })}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
               !task.isPackInspectBundle &&
-              task.deadlineDate === MULTI_DAY_DEMO_TASK.deadlineDate
+              task.deadlineDate === MULTI_DAY_DEMO_TASK.deadlineDate &&
+              task.workStartHour === 9
                 ? 'bg-[#5B49E0] text-white border-[#5B49E0]'
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
@@ -253,6 +319,38 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Night-shift Statutory Check Banner */}
+      {hasNightHours && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-950">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">야간 근무 관련 법정 요건 확인 필요</p>
+              <p className="mt-0.5 leading-relaxed">
+                작업 허용 시간대에 야간·새벽 구간(22:00–06:00)이 포함되어 있습니다. 시간제 근로형 계약 시
+                야간근로 가산·휴게·동의 요건을 근로조건 확인 단계에서 꼭 점검하세요.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onChangeTask({ ...task, workStartHour: 0, workEndHour: 24 })}
+              className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 font-semibold text-amber-950 hover:bg-amber-100 whitespace-nowrap"
+            >
+              24시간 전체로 전환
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTask({ ...task, workStartHour: 9, workEndHour: 18 })}
+              className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 font-semibold text-amber-950 hover:bg-amber-100 whitespace-nowrap"
+            >
+              주간(09–18시) 전환
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Impossible Deadline / Shortage Alert */}
       {!isFulfilled && (
@@ -417,51 +515,69 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
             </p>
           </div>
 
-          {uniqueMemberDates.length > 1 ? (
-            <div className="inline-flex items-center gap-1 p-1 bg-[#F7F7FC] border border-slate-200 rounded-xl self-start sm:self-auto">
-              <Calendar className="w-3.5 h-3.5 text-[#5B49E0] ml-2" />
-              {uniqueMemberDates.map((d) => {
-                const dayHours = activeMembers
-                  .filter((m) => m.date === d)
-                  .reduce((s, m) => s + m.hours, 0);
-                const active = d === activeDateForTimeline;
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setSelectedTimelineDate(d)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap ${
-                      active
-                        ? 'bg-[#5B49E0] text-white'
-                        : 'text-slate-600 hover:text-[#1F2038]'
-                    }`}
-                  >
-                    {formatShortDateKR(d)} · {dayHours}h
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <span className="text-xs font-semibold text-[#5B49E0] whitespace-nowrap">
-              {formatShortDateKR(activeDateForTimeline)} · 블록 클릭 시 상세 표시
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {uniqueMemberDates.length > 1 ? (
+              <div className="inline-flex items-center gap-1 p-1 bg-[#F7F7FC] border border-slate-200 rounded-xl">
+                <Calendar className="w-3.5 h-3.5 text-[#5B49E0] ml-2" />
+                {uniqueMemberDates.map((d) => {
+                  const dayHours = activeMembers
+                    .filter((m) => m.date === d)
+                    .reduce((s, m) => s + m.hours, 0);
+                  const active = d === activeDateForTimeline;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setSelectedTimelineDate(d)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap ${
+                        active
+                          ? 'bg-[#5B49E0] text-white'
+                          : 'text-slate-600 hover:text-[#1F2038]'
+                      }`}
+                    >
+                      {formatShortDateKR(d)} · {dayHours}h
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <span className="text-xs font-semibold text-[#5B49E0] whitespace-nowrap">
+                {formatShortDateKR(activeDateForTimeline)} · 블록 클릭 시 상세 표시
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setTimelineZoom24h((v) => !v)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
+                timelineZoom24h
+                  ? 'bg-[#1F2038] border-[#1F2038] text-[#D9F98F]'
+                  : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
+              }`}
+            >
+              {timelineZoom24h ? '배정 구간 확대 보기' : '24시간 전체 보기 (00–24시)'}
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto pb-2">
-          <div className="min-w-[680px] space-y-3">
+          <div className={`${totalSpan > 14 ? 'min-w-[820px]' : 'min-w-[680px]'} space-y-3`}>
             {/* Hour header */}
             <div className="grid grid-cols-12 items-center">
               <div className="col-span-3 text-xs font-semibold text-slate-500">참여 인재 / 역할</div>
               <div className="col-span-9 relative h-6 flex">
                 {Array.from({ length: totalSpan + 1 }).map((_, idx) => {
                   const hour = timelineStart + idx;
+                  const skipOdd = totalSpan > 16 && idx % 2 === 1 && idx !== totalSpan;
                   return (
                     <div
                       key={hour}
                       className="flex-1 text-[11px] font-medium text-slate-400 tabular-nums relative"
                     >
-                      <span className="-translate-x-1/2 inline-block">{hour}:00</span>
+                      {!skipOdd && (
+                        <span className="-translate-x-1/2 inline-block">
+                          {String(hour).padStart(2, '0')}:00
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -472,8 +588,14 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
             <div className="relative space-y-2.5">
               {membersForActiveDate.map((member, idx) => {
                 const color = SLOT_COLORS[idx % SLOT_COLORS.length];
-                const leftPct = ((member.startHour - timelineStart) / totalSpan) * 100;
-                const widthPct = (member.hours / totalSpan) * 100;
+                const leftPct = Math.max(
+                  0,
+                  Math.min(100, ((member.startHour - timelineStart) / totalSpan) * 100)
+                );
+                const widthPct = Math.max(
+                  0,
+                  Math.min(100 - leftPct, (member.hours / totalSpan) * 100)
+                );
 
                 return (
                   <div key={`${member.talent.id}-${member.date}-${idx}`} className="grid grid-cols-12 items-center">
@@ -482,14 +604,16 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                       <p className="text-xs text-slate-500">{member.assignedRole}</p>
                     </div>
                     <div className="col-span-9 relative h-11 bg-[#F7F7FC] rounded-xl border border-slate-200/80">
-                      {activeDateForTimeline === task.deadlineDate && (
-                        <div
-                          className="absolute top-0 bottom-0 border-r-2 border-dashed border-red-400 z-10 pointer-events-none"
-                          style={{
-                            left: `${((task.deadlineHour - timelineStart) / totalSpan) * 100}%`,
-                          }}
-                        />
-                      )}
+                      {activeDateForTimeline === task.deadlineDate &&
+                        task.deadlineHour >= timelineStart &&
+                        task.deadlineHour <= timelineEnd && (
+                          <div
+                            className="absolute top-0 bottom-0 border-r-2 border-dashed border-red-400 z-10 pointer-events-none"
+                            style={{
+                              left: `${((task.deadlineHour - timelineStart) / totalSpan) * 100}%`,
+                            }}
+                          />
+                        )}
                       <button
                         type="button"
                         onClick={() => setActivePopoverMember(member)}
@@ -497,7 +621,8 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                         className={`absolute top-1.5 bottom-1.5 rounded-lg ${color.bg} ${color.text} px-2.5 flex items-center justify-between text-xs font-semibold shadow-xs hover:opacity-95 transition-opacity tabular-nums overflow-hidden`}
                       >
                         <span className="truncate">
-                          {member.startHour}:00–{member.endHour}:00
+                          {String(member.startHour).padStart(2, '0')}:00–
+                          {String(member.endHour).padStart(2, '0')}:00
                         </span>
                         <span className="ml-1 shrink-0">{member.hours}h</span>
                       </button>

@@ -16,8 +16,8 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
         </h2>
         <p className="text-sm text-slate-600 leading-relaxed max-w-3xl">
           일조각은 채용 공고를 올리고 지원자를 기다리는 구인 플랫폼이 아닙니다. 김해·창원 제조 소기업과 온라인
-          판매 기업에서 반복적으로 발생하는 원격 업무(사무·자료, 홍보, 온라인 판매) 및 현장 방문 업무(포장, 제품 검수)
-          공백을 표준 업무 단위로 나누고, 검증된 지역 인력의 가용 시간을 조합해 해결하는 <strong>제안 모델</strong>입니다.
+          판매 기업에서 반복적으로 발생하는 원격 업무(사무, 홍보, 온라인 판매) 및 현장 방문 업무(포장, 제품 검수)
+          공백을 4대 카테고리·6개 표준 업무 단위로 나누고, 검증된 지역 인력의 가용 시간을 조합해 해결하는 <strong>제안 모델</strong>입니다.
         </p>
       </section>
 
@@ -105,7 +105,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>5. 업무 유형별 평판 (제안 모델)</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              단순 별점 평균이 아니라 "내 업무와 비슷한 일(예: 제품 포장↔제품 검수 계열)에서의 평가"를 보여주고, AI가 악의적 리뷰·일방적 배상 전가를 걸러 요약합니다.
+              단순 별점 평균이 아니라 "내 업무와 비슷한 일(예: 포장↔제품 검수 계열)에서의 평가"를 보여주고, AI가 악의적 리뷰·일방적 배상 전가를 걸러 요약합니다.
             </p>
           </div>
         </div>

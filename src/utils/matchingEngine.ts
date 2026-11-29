@@ -30,9 +30,9 @@ export function getTalentSkillLevelForTask(talent: Talent, task: TaskRequest): S
   const byType = talent.skillDetails.find((s) => s.skill === task.taskType);
   if (byType) return byType.level;
 
-  // 포장·검수 묶음 또는 계열 보조 매칭: 관련 유형(제품 포장 <-> 제품 검수) 참고
-  if (task.taskType === '제품 포장' || task.taskType === '제품 검수') {
-    const relatedSkill = task.taskType === '제품 포장' ? '제품 검수' : '제품 포장';
+  // 포장·검수 묶음 또는 계열 보조 매칭: 관련 유형(포장 <-> 제품 검수) 참고
+  if (task.taskType === '포장' || task.taskType === '제품 검수') {
+    const relatedSkill = task.taskType === '포장' ? '제품 검수' : '포장';
     const byRelated = talent.skillDetails.find((s) => s.skill === relatedSkill);
     if (byRelated) return Math.max(1, byRelated.level - 1) as SkillLevelNum;
   }
@@ -77,13 +77,38 @@ function enumerateTaskDates(
   return dates;
 }
 
+export function isHourInWorkWindow(
+  hour: number,
+  workStartHour: number,
+  workEndHour: number
+): boolean {
+  if (workStartHour === 0 && workEndHour === 24) return hour >= 0 && hour < 24;
+  if (workStartHour < workEndHour) {
+    return hour >= workStartHour && hour < workEndHour;
+  }
+  if (workStartHour > workEndHour) {
+    return hour >= workStartHour || hour < workEndHour;
+  }
+  return false;
+}
+
+export function includesNightHours(workStartHour: number, workEndHour: number): boolean {
+  const nightHours = [22, 23, 0, 1, 2, 3, 4, 5];
+  return nightHours.some((h) => isHourInWorkWindow(h, workStartHour, workEndHour));
+}
+
 function extractContiguousSegments(
   hours: number[],
-  minHour: number,
-  maxEndHour: number
+  workStartHour: number,
+  workEndHour: number,
+  deadlineMaxEnd: number | null
 ): { start: number; end: number; hours: number }[] {
   const filtered = [...new Set(hours)]
-    .filter((h) => h >= minHour && h + 1 <= maxEndHour)
+    .filter(
+      (h) =>
+        isHourInWorkWindow(h, workStartHour, workEndHour) &&
+        (deadlineMaxEnd === null || h + 1 <= deadlineMaxEnd)
+    )
     .sort((a, b) => a - b);
   if (filtered.length === 0) return [];
   const segs: { start: number; end: number; hours: number }[] = [];
@@ -115,8 +140,8 @@ function computeSimilarReputationMeta(
     const relDetail = talent.skillDetails.find((s) => s.skill === summary.relatedType);
     const lvlPart = relDetail ? ` Lv.${relDetail.level}` : '';
     relatedTypeExperience = `포장·검수 계열 · ${summary.relatedType}${lvlPart} ${summary.relatedAvg.toFixed(1)}점 (${summary.relatedCount}건)`;
-  } else if (taskType === '제품 포장' || taskType === '제품 검수') {
-    const altSkill = taskType === '제품 포장' ? '제품 검수' : '제품 포장';
+  } else if (taskType === '포장' || taskType === '제품 검수') {
+    const altSkill = taskType === '포장' ? '제품 검수' : '포장';
     const altDetail = talent.skillDetails.find((s) => s.skill === altSkill);
     if (altDetail && altDetail.completedCount > 0) {
       relatedTypeExperience = `포장·검수 계열 · ${altSkill} Lv.${altDetail.level} (${altDetail.completedCount}건)`;
@@ -193,14 +218,14 @@ function assignRolesForMembers(members: AssignedMember[], task: TaskRequest): As
 
   let roleFlow: string[];
   if (task.isPackInspectBundle) {
-    roleFlow = ['제품 포장', '포장 보조', '제품 검수 (교차 검수)'];
-  } else if (task.category === '포장') {
-    roleFlow = ['제품 포장', '포장 보조', '포장·수량 확인'];
-  } else if (task.category === '제품 검수') {
-    roleFlow = ['1차 외관 검수', '정밀·수량 검수', '불량 분류·기록'];
-  } else if (task.category === '홍보') {
+    roleFlow = ['포장 담당', '포장 보조', '검수 담당 (포장 담당 외 교차 확인)'];
+  } else if (task.taskType === '포장') {
+    roleFlow = ['포장 작업', '라벨·송장 부착', '포장 최종 확인'];
+  } else if (task.taskType === '제품 검수') {
+    roleFlow = ['외관·수량 검수', '불량 분류·기록', '검수 결과 통합 보고'];
+  } else if (task.taskType === '홍보 이미지') {
     roleFlow = ['자료·소스 정리', '콘텐츠 제작', '검수·통합'];
-  } else if (task.category === '온라인 판매') {
+  } else if (task.taskType === '상품 등록') {
     roleFlow = ['상품 정보 수집', '상세 시트 편집', '검수·통합'];
   } else {
     roleFlow = ['자료 수집', '자료 편집', '검수·통합'];
@@ -225,7 +250,8 @@ function buildCombination(
     a.date !== b.date ? b.date.localeCompare(a.date) : b.end - a.end
   );
   const completionDate = sortedByCompletion[0]?.date ?? task.deadlineDate;
-  const completionHour = sortedByCompletion[0]?.end ?? task.workStartHour;
+  const completionHour =
+    sortedByCompletion[0]?.end ?? (task.workStartHour < task.workEndHour ? task.workStartHour : 0);
 
   const isFulfilled = totalAssignedHours >= task.requiredHours;
   const meetsDeadline =
@@ -379,11 +405,13 @@ export function runRuleBasedMatching(
     let foundAnySlot = false;
     for (const dateStr of taskDates) {
       const rawHours = getTalentHoursForDate(talent, dateStr);
-      const maxEnd =
-        dateStr === task.deadlineDate
-          ? Math.min(task.workEndHour, task.deadlineHour)
-          : task.workEndHour;
-      const segs = extractContiguousSegments(rawHours, task.workStartHour, maxEnd);
+      const deadlineMaxEnd = dateStr === task.deadlineDate ? task.deadlineHour : null;
+      const segs = extractContiguousSegments(
+        rawHours,
+        task.workStartHour,
+        task.workEndHour,
+        deadlineMaxEnd
+      );
       for (const seg of segs) {
         foundAnySlot = true;
         eligibleSlots.push({
@@ -405,10 +433,10 @@ export function runRuleBasedMatching(
 
     if (!foundAnySlot) {
       const todayHours = getTalentHoursForDate(talent, BASE_TODAY_DATE);
-      const segs = extractContiguousSegments(todayHours, 0, 24);
+      const segs = extractContiguousSegments(todayHours, 0, 24, null);
       const winText =
         segs.length > 0
-          ? segs.map((w) => `${w.start}:00–${w.end}:00`).join(', ')
+          ? segs.map((w) => `${String(w.start).padStart(2, '0')}:00–${String(w.end).padStart(2, '0')}:00`).join(', ')
           : '가용 슬롯 없음';
       excluded.push({
         talent,
@@ -539,7 +567,7 @@ export function runRuleBasedMatching(
       }
     }
 
-    dfs(0, taskDates[0] ?? BASE_TODAY_DATE, task.workStartHour, 0, []);
+    dfs(0, taskDates[0] ?? BASE_TODAY_DATE, 0, 0, []);
 
     const candidateCombos: MatchingCombination[] = [];
 
@@ -603,7 +631,7 @@ export function runRuleBasedMatching(
     } else {
       const partial: EffectiveSlot[] = [];
       let curDate = taskDates[0] ?? BASE_TODAY_DATE;
-      let curHour = task.workStartHour;
+      let curHour = 0;
       let total = 0;
       for (const cand of sortedChrono) {
         if (total >= task.requiredHours) break;
@@ -624,7 +652,7 @@ export function runRuleBasedMatching(
   let suggestedDeadlineHour: number | null = null;
   let suggestedNextDayDate: string | null = null;
   if (!combinations[0]?.isFulfilled) {
-    for (let h = task.deadlineHour + 1; h <= 21; h++) {
+    for (let h = task.deadlineHour + 1; h <= 24; h++) {
       const testSlots: { s: number; e: number }[] = [];
       for (const t of talents) {
         if (!t.work24Certified) continue;
@@ -634,12 +662,13 @@ export function runRuleBasedMatching(
         const segs = extractContiguousSegments(
           getTalentHoursForDate(t, task.deadlineDate),
           task.workStartHour,
+          task.workEndHour,
           h
         );
         for (const seg of segs) testSlots.push({ s: seg.start, e: seg.end });
       }
       testSlots.sort((a, b) => a.s - b.s);
-      let cur = task.workStartHour;
+      let cur = 0;
       let sum = 0;
       for (const seg of testSlots) {
         if (seg.s >= cur) {
@@ -682,7 +711,7 @@ export function runRuleBasedMatching(
   const topCombo = combinations[0];
   const extPay = topCombo ? topCombo.totalTalentPay : task.requiredHours * 18800;
   const isOnsitePackInspect =
-    task.category === '포장' || task.category === '제품 검수';
+    task.taskType === '포장' || task.taskType === '제품 검수';
   const extReview = task.requiredHours <= 2 ? 8000 : isOnsitePackInspect ? 22000 : 25000;
   const extRework = isOnsitePackInspect ? 20000 : task.requiredHours <= 2 ? 5000 : 15000;
 

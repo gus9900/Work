@@ -79,10 +79,19 @@ export interface TaskTaxonomyMeta {
   defaultChecklist: string[];
 }
 
-// §2-1 & §8 단일 공통 상수 기반 5대 업무 유형 분류 체계
+export interface TaskSubTypeMeta {
+  taskType: TaskWorkType;
+  category: TaskCategory;
+  workMode: WorkMode;
+  shortDesc: string;
+  defaultSkills: string[];
+  defaultChecklist: string[];
+}
+
+// §2-1 & §8 단일 공통 상수 기반 4대 카테고리 × 6개 업무 유형 분류 체계
 export const TASK_TYPE_TAXONOMY: TaskTaxonomyMeta[] = [
   {
-    category: '사무·자료',
+    category: '사무',
     subTypes: ['자료 정리', '데이터 입력'],
     defaultWorkMode: '원격',
     shortDesc: '규격표 취합, 발주·납품 대조, 엑셀 표준화 등 원격 사무 업무',
@@ -107,7 +116,7 @@ export const TASK_TYPE_TAXONOMY: TaskTaxonomyMeta[] = [
   },
   {
     category: '온라인 판매',
-    subTypes: ['상품 정보 정리·등록'],
+    subTypes: ['상품 등록'],
     defaultWorkMode: '원격',
     shortDesc: '상품 옵션표 정리, 대표 이미지 변환, 스토어 등록 시트 구성',
     defaultSkills: ['쇼핑몰등록', '엑셀', '이미지편집'],
@@ -119,10 +128,74 @@ export const TASK_TYPE_TAXONOMY: TaskTaxonomyMeta[] = [
   },
   {
     category: '포장',
-    subTypes: ['제품 포장'],
+    subTypes: ['포장', '제품 검수'],
     defaultWorkMode: '현장 방문',
+    shortDesc: '소량 제품 완충 포장·송장 부착 및 출고 전 외관·수량 검수 등 현장 작업',
+    defaultSkills: ['포장', '완충포장', '라벨·송장부착', '육안검수', '불량분류'],
+    defaultChecklist: [
+      '포장 규격 및 완충재 기준 준수 확인',
+      '라벨·바코드·송장 부착 위치 및 일치 확인',
+      '외관 스크래치·파손·수량 점검 및 불량 분리 기록',
+      '작업 종료 후 증빙 제출 및 작업장 정리',
+    ],
+  },
+];
+
+export const TASK_SUBTYPE_META: Record<TaskWorkType, TaskSubTypeMeta> = {
+  '자료 정리': {
+    taskType: '자료 정리',
+    category: '사무',
+    workMode: '원격',
+    shortDesc: '공개 카탈로그·규격표 수집, 열 표준화, 중복 제거 및 통합 시트 작성',
+    defaultSkills: ['엑셀', '데이터정리', '문서검수'],
+    defaultChecklist: [
+      '필수 항목 누락 0건 확인',
+      '단위·숫자 서식 표준화 완료',
+      '중복 제거 및 통합 시트 1부 납품',
+    ],
+  },
+  '데이터 입력': {
+    taskType: '데이터 입력',
+    category: '사무',
+    workMode: '원격',
+    shortDesc: '엑셀 거래처·발주·납품 내역 입력, 수식 검증 및 비식별 대조표 정리',
+    defaultSkills: ['엑셀', '회계보조', '데이터정리'],
+    defaultChecklist: [
+      '입력 행 누락 및 오탈자 0건 확인',
+      '합계·차이 수식 검증 완료',
+      '개인정보 비식별 상태 최종 확인',
+    ],
+  },
+  '홍보 이미지': {
+    taskType: '홍보 이미지',
+    category: '홍보',
+    workMode: '원격',
+    shortDesc: '신제품 카드뉴스, 웹 배너, 안내 이미지 편집 및 문안 교정',
+    defaultSkills: ['이미지편집', '카드뉴스', '카피정리'],
+    defaultChecklist: [
+      '가이드 해상도 및 규격 파일 납품',
+      '오탈자 및 가격·연락처 교정 완료',
+      '수정 요청 반영본 최종 확인',
+    ],
+  },
+  '상품 등록': {
+    taskType: '상품 등록',
+    category: '온라인 판매',
+    workMode: '원격',
+    shortDesc: '온라인 스토어 상품 옵션표 정리, 키워드 매핑 및 등록 시트 완성',
+    defaultSkills: ['쇼핑몰등록', '엑셀', '이미지편집'],
+    defaultChecklist: [
+      '필수 고시정보 및 옵션 코드 입력 확인',
+      '대표 이미지 규격 일괄 변환 완료',
+      '업로드용 등록 시트 1부 납품',
+    ],
+  },
+  포장: {
+    taskType: '포장',
+    category: '포장',
+    workMode: '현장 방문',
     shortDesc: '소량 제품 완충 포장, 박스 조립, 라벨·송장 부착 등 현장 작업',
-    defaultSkills: ['제품포장', '완충포장', '라벨·송장부착'],
+    defaultSkills: ['포장', '완충포장', '라벨·송장부착'],
     defaultChecklist: [
       '포장 규격 및 완충재 기준 준수 확인',
       '라벨·바코드·송장 부착 위치 및 일치 확인',
@@ -131,10 +204,10 @@ export const TASK_TYPE_TAXONOMY: TaskTaxonomyMeta[] = [
       '작업 종료 후 포장 완료 증빙 제출 및 작업장 정리',
     ],
   },
-  {
-    category: '제품 검수',
-    subTypes: ['제품 검수'],
-    defaultWorkMode: '현장 방문',
+  '제품 검수': {
+    taskType: '제품 검수',
+    category: '포장',
+    workMode: '현장 방문',
     shortDesc: '출고 전 외관·파손·수량·라벨 일치 육안 검수 및 불량 분리 기록',
     defaultSkills: ['육안검수', '불량분류', '치수·수량확인'],
     defaultChecklist: [
@@ -145,7 +218,7 @@ export const TASK_TYPE_TAXONOMY: TaskTaxonomyMeta[] = [
       '검수 완료 증빙 제출 및 현장 정리',
     ],
   },
-];
+};
 
 export const TASK_CATEGORIES: TaskCategory[] = TASK_TYPE_TAXONOMY.map((t) => t.category);
 
@@ -153,8 +226,8 @@ export const TASK_WORK_TYPES: TaskWorkType[] = [
   '자료 정리',
   '데이터 입력',
   '홍보 이미지',
-  '상품 정보 정리·등록',
-  '제품 포장',
+  '상품 등록',
+  '포장',
   '제품 검수',
 ];
 
@@ -162,8 +235,16 @@ export function getTaxonomyForCategory(category: TaskCategory): TaskTaxonomyMeta
   return TASK_TYPE_TAXONOMY.find((t) => t.category === category) ?? TASK_TYPE_TAXONOMY[0];
 }
 
+export function getMetaForTaskType(taskType: TaskWorkType): TaskSubTypeMeta {
+  return TASK_SUBTYPE_META[taskType] ?? TASK_SUBTYPE_META['자료 정리'];
+}
+
+export function getCategoryForTaskType(taskType: TaskWorkType): TaskCategory {
+  return getMetaForTaskType(taskType).category;
+}
+
 export function getRelatedExperienceLabel(taskType: TaskWorkType): string | null {
-  if (taskType === '제품 포장' || taskType === '제품 검수') {
+  if (taskType === '포장' || taskType === '제품 검수') {
     return '포장·검수 계열';
   }
   return null;
@@ -216,7 +297,7 @@ export const AVAILABLE_SKILLS = [
   '쇼핑몰등록',
   '회계보조',
   'CS응대문안',
-  '제품포장',
+  '포장',
   '완충포장',
   '라벨·송장부착',
   '육안검수',
@@ -224,12 +305,12 @@ export const AVAILABLE_SKILLS = [
   '치수·수량확인',
 ];
 
-// §5-2 표준 업무 상품 정확히 10종 (원격 5 + 현장 5)
+// §5-2 표준 업무 상품 정확히 10종 (원격 5 + 현장 5, 4대 카테고리)
 export const TASK_PRODUCTS: TaskProduct[] = [
   {
     id: 'prod-100-catalog',
     title: '공개 제품 자료 정리 100건',
-    category: '사무·자료',
+    category: '사무',
     taskType: '자료 정리',
     workMode: '원격',
     shortDesc: '공개 카탈로그·규격표 100건의 품목명, 규격, 단가를 표준 엑셀 양식으로 취합·검수합니다.',
@@ -250,23 +331,23 @@ export const TASK_PRODUCTS: TaskProduct[] = [
     ],
   },
   {
-    id: 'prod-invoice-check',
-    title: '거래처 발주서·납품 내역 대조',
-    category: '사무·자료',
+    id: 'prod-excel-50',
+    title: '엑셀 자료 입력 50건',
+    category: '사무',
     taskType: '데이터 입력',
     workMode: '원격',
-    shortDesc: '월간 발주 수량과 납품 내역서 불일치 건을 추출해 정산 전 확인표를 작성합니다.',
+    shortDesc: '비식별 처리된 발주·납품 내역 50건을 표준 엑셀 시트에 입력하고 수량 합계를 대조합니다.',
     scopeTemplate:
-      '비식별 처리된 발주·납품 내역 120행 대조, 수량 차이 항목 표기 및 요약 리포트 1부 작성',
-    requiredHours: 6,
-    requiredSkills: ['엑셀', '회계보조', '문서검수'],
+      '거래처 비식별 발주·납품 내역 50건 항목별 입력, 수량 차이 표기 및 합계 검증 시트 1부 작성',
+    requiredHours: 2,
+    requiredSkills: ['엑셀', '회계보조', '데이터정리'],
     minSkillLevel: 2,
     dataType: 'internal_pii',
     securityGrade: '조건부',
-    estimatedPay: 120000,
+    estimatedPay: 38000,
     defaultDeadlineHour: 18,
     defaultChecklist: [
-      '불일치 건 별도 탭 분리 표기 완료',
+      '50건 입력 누락 및 오탈자 0건 확인',
       '개인 연락처·계좌번호 제거 상태 확인',
       '합계 수식 검증 완료',
     ],
@@ -298,7 +379,7 @@ export const TASK_PRODUCTS: TaskProduct[] = [
     id: 'prod-mall-reg',
     title: '상품 정보 정리 및 등록',
     category: '온라인 판매',
-    taskType: '상품 정보 정리·등록',
+    taskType: '상품 등록',
     workMode: '원격',
     shortDesc: '온라인 스토어 신규 상품 30종의 옵션·상세 문구·가격 정보를 양식에 맞춰 등록 준비합니다.',
     scopeTemplate:
@@ -321,7 +402,7 @@ export const TASK_PRODUCTS: TaskProduct[] = [
     id: 'prod-small-10-items',
     title: '상품 정보 10건 정리 (1인시 소규모)',
     category: '온라인 판매',
-    taskType: '상품 정보 정리·등록',
+    taskType: '상품 등록',
     workMode: '원격',
     shortDesc: '소량 상품 10건의 품목명·옵션·가격표를 1시간 내 단독으로 정리하는 소규모 단위 업무입니다.',
     scopeTemplate: '신규 입고 상품 10건 기본 사양 및 판매가 표기 정리, 오탈자 자체 검수',
@@ -339,16 +420,16 @@ export const TASK_PRODUCTS: TaskProduct[] = [
   },
   {
     id: 'prod-pack-std',
-    title: '소량 제품 완충·박스 포장 (100개)',
+    title: '소량 제품 포장 (100개)',
     category: '포장',
-    taskType: '제품 포장',
+    taskType: '포장',
     workMode: '현장 방문',
     shortDesc: '김해·창원 작업장에서 출고 예정 제품 100개를 규격에 맞춰 완충 포장 및 박스 봉인합니다.',
     scopeTemplate:
       '완제품 100개 에어캡 완충 포장, 단상자 적입, 테이핑 봉인 및 묶음 팔레트 정리 (포장재 기업 제공)',
     requiredHours: 4,
-    requiredSkills: ['제품포장', '완충포장', '라벨·송장부착'],
-    minSkillLevel: 2,
+    requiredSkills: ['포장', '완충포장', '라벨·송장부착'],
+    minSkillLevel: 1,
     dataType: 'public',
     securityGrade: '허용',
     estimatedPay: 74000,
@@ -363,42 +444,44 @@ export const TASK_PRODUCTS: TaskProduct[] = [
     ],
   },
   {
-    id: 'prod-pack-label-1h',
-    title: '출고 전 라벨·송장 부착 (1인시 소규모)',
+    id: 'prod-pack-invoice',
+    title: '출고 전 박스 포장 및 송장 부착',
     category: '포장',
-    taskType: '제품 포장',
+    taskType: '포장',
     workMode: '현장 방문',
-    shortDesc: '당일 택배 발송 40건의 바코드 라벨·송장 부착 및 출고 대조를 1시간 내 단독 처리합니다.',
-    scopeTemplate: '박스 40개 송장번호 대조, 정위치 라벨 부착, 파손 주의 스티커 부착 및 출고대 적재',
-    requiredHours: 1,
-    requiredSkills: ['제품포장', '라벨·송장부착'],
-    minSkillLevel: 1,
-    dataType: 'public',
-    securityGrade: '허용',
-    estimatedPay: 19000,
-    defaultDeadlineHour: 17,
-    onsiteSafetyNotice: '근무 장소(시·군) · 안전수칙 사전 확인 필요 (1인시 단독 현장 방문)',
+    shortDesc:
+      '당일 출고 예정 40박스의 완충 봉인 및 송장 부착을 처리합니다. 수취인 개인정보 포함 시 조건부 점검이 필요합니다.',
+    scopeTemplate:
+      '박스 40개 완충 봉인, 비식별 송장번호 대조, 정위치 바코드·송장 부착 및 출고대 적재',
+    requiredHours: 2,
+    requiredSkills: ['포장', '라벨·송장부착'],
+    minSkillLevel: 2,
+    dataType: 'internal_pii',
+    securityGrade: '조건부',
+    estimatedPay: 38000,
+    defaultDeadlineHour: 18,
+    onsiteSafetyNotice: '근무 장소(시·군) · 송장 내 개인정보 최소 노출(마스킹/열람 권한 제한) 확인 필요',
     defaultChecklist: [
-      '송장번호·수취인·박스 품목 일치 확인',
-      '바코드 인식 가능 위치 부착 완료',
+      '송장번호·품목 일치 및 바코드 인식 위치 부착 확인',
+      '수취인 연락처·주소 등 개인정보 마스킹/보관 규칙 준수',
       '출고 40박스 적재 및 자체 검수 완료',
     ],
   },
   {
     id: 'prod-inspect-visual',
-    title: '완제품 외관·수량 육안 검수 (150개)',
-    category: '제품 검수',
+    title: '제품 외관 검수 및 불량 분류 (150개)',
+    category: '포장',
     taskType: '제품 검수',
     workMode: '현장 방문',
     shortDesc: '출고 전 제조 부품·생활용품 150개의 스크래치, 오염, 라벨 누락, 수량을 기준표대로 검수합니다.',
     scopeTemplate:
       '완제품 150개 육안 전수 검수(스크래치·찍힘·오염), 구성품 수량 확인, 양품/불량/보류 분리 및 기록표 작성',
-    requiredHours: 4,
+    requiredHours: 3,
     requiredSkills: ['육안검수', '불량분류', '치수·수량확인'],
     minSkillLevel: 2,
     dataType: 'public',
     securityGrade: '허용',
-    estimatedPay: 78000,
+    estimatedPay: 59000,
     defaultDeadlineHour: 18,
     onsiteSafetyNotice: '근무 장소(시·군) · 검수 기준표 · 안전수칙 확인 필요',
     defaultChecklist: [
@@ -409,40 +492,38 @@ export const TASK_PRODUCTS: TaskProduct[] = [
     ],
   },
   {
-    id: 'prod-inspect-sample-2h',
-    title: '입고 부자재 샘플·라벨 검수 (2인시)',
-    category: '제품 검수',
+    id: 'prod-inspect-inbound',
+    title: '입고 수량·구성품 확인 (1인시)',
+    category: '포장',
     taskType: '제품 검수',
     workMode: '현장 방문',
-    shortDesc: '신규 입고된 포장 박스·부속품 80세트의 인쇄 상태, 규격 치수, 결함 여부를 2시간 내 점검합니다.',
-    scopeTemplate:
-      '입고 부자재 80세트 샘플링·치수 확인 및 라벨 오타 점검, 불량 발견 시 체크 기록표 제출',
-    requiredHours: 2,
-    requiredSkills: ['육안검수', '치수·수량확인', '불량분류'],
-    minSkillLevel: 2,
+    shortDesc: '신규 입고된 박스·부속품 60세트의 수량 일치와 구성품 누락 여부를 1시간 내 점검합니다.',
+    scopeTemplate: '입고 부속품 60세트 수량 대조 및 구성품 누락 점검, 이상 건 체크 기록표 제출',
+    requiredHours: 1,
+    requiredSkills: ['육안검수', '치수·수량확인'],
+    minSkillLevel: 1,
     dataType: 'public',
     securityGrade: '허용',
-    estimatedPay: 39000,
+    estimatedPay: 19500,
     defaultDeadlineHour: 17,
-    onsiteSafetyNotice: '근무 장소(시·군) · 검수 기준표 확인 필요',
+    onsiteSafetyNotice: '근무 장소(시·군) · 검수 기준표 확인 필요 (1인시 단독 현장 방문)',
     defaultChecklist: [
-      '검수 기준표 100% 확인',
-      '인쇄·규격 치수 허용 오차 점검',
-      '불량 분류 기록 제출',
+      '입고 수량 및 구성품 목록 100% 대조',
+      '누락·파손 이상 건 체크 기록 제출',
     ],
   },
   {
     id: 'prod-pack-inspect-bundle',
-    title: '소량 제품 포장 및 최종 검수 (6인시 묶음)',
+    title: '포장 후 최종 검수까지 (6인시 묶음)',
     category: '포장',
-    taskType: '제품 포장',
+    taskType: '포장',
     workMode: '현장 방문',
     isPackInspectBundle: true,
     shortDesc: '제품 포장(4인시)과 별도 인력의 최종 교차 검수(2인시)를 한 흐름으로 연결하는 묶음 상품입니다.',
     scopeTemplate:
       '김해 현장 작업장 출고 제품 120개 완충 포장·라벨 부착(4인시) 후, 다른 인력이 검수 기준표 기반 최종 교차 검수·불량 분리 기록(2인시) 수행',
     requiredHours: 6,
-    requiredSkills: ['제품포장', '라벨·송장부착', '육안검수', '불량분류'],
+    requiredSkills: ['포장', '라벨·송장부착', '육안검수', '불량분류'],
     minSkillLevel: 2,
     dataType: 'public',
     securityGrade: '허용',
@@ -460,6 +541,7 @@ export const TASK_PRODUCTS: TaskProduct[] = [
   },
 ];
 
+// §6 정확히 12명의 인재 (인재 A ~ 인재 L)
 export const TALENTS: Talent[] = [
   {
     id: 't-a',
@@ -647,12 +729,14 @@ export const TALENTS: Talent[] = [
       '데이터정리',
       '문서검수',
       '쇼핑몰등록',
-      '제품포장',
+      '포장',
       '라벨·송장부착',
+      '육안검수',
     ],
+    // ③ 포장·검수 모두 중간: 포장 Lv.2 (5건 4.2점), 제품 검수 Lv.2 (4건 4.3점)
     skillDetails: [
       {
-        skill: '상품 정보 정리·등록',
+        skill: '상품 등록',
         level: 3,
         completedCount: 11,
         avgRating: 4.6,
@@ -670,11 +754,20 @@ export const TALENTS: Talent[] = [
         nextLevelRemaining: '수행 1건 더 완료 시 Lv.3 숙련으로 자동 승급',
       },
       {
-        skill: '제품 포장',
+        skill: '포장',
         level: 2,
-        completedCount: 4,
+        completedCount: 5,
         avgRating: 4.2,
         onTimeRate: 94,
+        work24Hours: 16,
+        nextLevelRemaining: '5건 더 완료 시 Lv.3 숙련 승급',
+      },
+      {
+        skill: '제품 검수',
+        level: 2,
+        completedCount: 4,
+        avgRating: 4.3,
+        onTimeRate: 95,
         work24Hours: 16,
         nextLevelRemaining: '6건 더 완료 시 Lv.3 숙련 승급',
       },
@@ -686,12 +779,12 @@ export const TALENTS: Talent[] = [
     ),
     dateExceptions: {},
     hourlyRate: 18500,
-    completedCount: 16,
+    completedCount: 20,
     onTimeRate: 94,
     rehireRate: 80,
     verifiedIdentity: true,
     work24Certified: true,
-    work24CourseName: '온라인 유통·물류 포장 실무 과정 (가상)',
+    work24CourseName: '온라인 유통·물류 포장 및 검수 실무 과정 (가상)',
     work24Hours: 28,
     work24CompletedDate: '2026-09-25',
     roleSpecialty: '포장 보조',
@@ -796,16 +889,24 @@ export const TALENTS: Talent[] = [
     region: '김해',
     workModes: ['원격'],
     visitRegions: [],
-    skills: ['이미지편집', '쇼핑몰등록', '카드뉴스', '엑셀'],
+    skills: ['이미지편집', '쇼핑몰등록', '카드뉴스', '엑셀', '데이터정리'],
     skillDetails: [
       {
-        skill: '상품 정보 정리·등록',
+        skill: '상품 등록',
         level: 2,
         completedCount: 4,
         avgRating: 4.4,
         onTimeRate: 92,
         work24Hours: 26,
         nextLevelRemaining: '6건 더 완료 시 Lv.3 숙련으로 자동 승급',
+      },
+      {
+        skill: '자료 정리',
+        level: 3,
+        completedCount: 11,
+        avgRating: 4.5,
+        onTimeRate: 94,
+        work24Hours: 26,
       },
       {
         skill: '홍보 이미지',
@@ -817,18 +918,18 @@ export const TALENTS: Talent[] = [
       },
     ],
     availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(13, 17),
-      rangeHours(13, 17),
-      []
+      [0, 1, 2, 3, 4, 5, 13, 14, 15, 16, 22, 23],
+      [13, 14, 15, 16, 22, 23],
+      [0, 1, 2, 3, 4, 5]
     ),
     dateExceptions: {},
-    hourlyRate: 20500,
-    completedCount: 4,
-    onTimeRate: 92,
-    rehireRate: 75,
+    hourlyRate: 17000,
+    completedCount: 15,
+    onTimeRate: 93,
+    rehireRate: 78,
     verifiedIdentity: true,
     work24Certified: true,
-    work24CourseName: '이커머스 상세페이지·등록 실무 과정 (가상)',
+    work24CourseName: '이커머스 상세페이지·야간 데이터 운영 과정 (가상)',
     work24Hours: 26,
     work24CompletedDate: '2026-10-19',
     roleSpecialty: '상품 등록',
@@ -838,27 +939,37 @@ export const TALENTS: Talent[] = [
   {
     id: 't-h',
     alias: '인재 H',
-    region: '양산',
+    region: '김해',
     workModes: ['원격', '현장 방문'],
-    visitRegions: ['양산'],
-    skills: ['쇼핑몰등록', '엑셀', 'CS응대문안', '제품포장'],
+    visitRegions: ['김해', '창원'],
+    skills: ['포장', '완충포장', '라벨·송장부착', '육안검수', '쇼핑몰등록', '엑셀'],
+    // ② 포장 우수·검수 적음: 포장 Lv.3 (15건 4.7점), 제품 검수 Lv.1 (1건 4.4점)
     skillDetails: [
       {
-        skill: '상품 정보 정리·등록',
-        level: 1,
-        completedCount: 0,
-        avgRating: null,
-        onTimeRate: 0,
-        work24Hours: 22,
-        nextLevelRemaining: '수행 3건 완료 시 Lv.2 기초로 자동 승급',
+        skill: '포장',
+        level: 3,
+        completedCount: 15,
+        avgRating: 4.7,
+        onTimeRate: 97,
+        work24Hours: 24,
+        nextLevelRemaining: '10건 더 수행 시 Lv.4 전문 승급',
       },
       {
-        skill: '제품 포장',
+        skill: '제품 검수',
         level: 1,
-        completedCount: 0,
-        avgRating: null,
-        onTimeRate: 0,
+        completedCount: 1,
+        avgRating: 4.4,
+        onTimeRate: 96,
         work24Hours: 16,
+        nextLevelRemaining: '2건 더 수행 시 Lv.2 기초 승급',
+      },
+      {
+        skill: '상품 등록',
+        level: 2,
+        completedCount: 5,
+        avgRating: 4.3,
+        onTimeRate: 95,
+        work24Hours: 22,
       },
     ],
     availableHoursByDayOfWeek: buildWeekdaySchedule(
@@ -866,66 +977,71 @@ export const TALENTS: Talent[] = [
       rangeHours(9, 12),
       rangeHours(9, 12)
     ),
-    dateExceptions: {},
+    dateExceptions: {
+      [addDaysISO(BASE_TODAY_DATE, 1)]: rangeHours(9, 13),
+      [addDaysISO(BASE_TODAY_DATE, 2)]: rangeHours(9, 13),
+    },
     hourlyRate: 18500,
-    completedCount: 0,
-    onTimeRate: 0,
-    rehireRate: 0,
+    completedCount: 21,
+    onTimeRate: 97,
+    rehireRate: 90,
     verifiedIdentity: true,
     work24Certified: true,
-    work24CourseName: '온라인 판매 운영 및 출고 포장 과정 (가상)',
-    work24Hours: 22,
-    work24CompletedDate: '2026-11-18',
-    roleSpecialty: '상품 등록',
-    recentHoursWithDemoCompany: 0,
-    recentContractsWithDemoCompany: 0,
-    isNewNoReviews: true,
+    work24CourseName: '스마트 물류 완충 포장 및 출고 실무 과정 (가상)',
+    work24Hours: 24,
+    work24CompletedDate: '2026-09-20',
+    roleSpecialty: '포장',
+    recentHoursWithDemoCompany: 6,
+    recentContractsWithDemoCompany: 2,
   },
   {
     id: 't-i',
     alias: '인재 I',
-    region: '창원',
-    workModes: ['원격'],
-    visitRegions: [],
-    skills: ['카피정리', '문서검수', 'CS응대문안'],
+    region: '김해',
+    workModes: ['현장 방문', '원격'],
+    visitRegions: ['김해', '창원'],
+    skills: ['육안검수', '불량분류', '치수·수량확인', '포장', '문서검수'],
+    // ① 검수 우수·포장 적음: 제품 검수 Lv.4 (26건 4.8점), 포장 Lv.1 (1건 4.3점)
     skillDetails: [
       {
-        skill: '홍보 이미지',
-        level: 2,
-        completedCount: 9,
-        avgRating: 4.5,
-        onTimeRate: 95,
-        work24Hours: 18,
-        promotionReady: true,
-        nextLevelRemaining: '수행 1건 더 완료 시 Lv.3 숙련으로 자동 승급',
+        skill: '제품 검수',
+        level: 4,
+        completedCount: 26,
+        avgRating: 4.8,
+        onTimeRate: 99,
+        work24Hours: 32,
+        nextLevelRemaining: '검수 리드 이력 6건 추가 시 Lv.5 마스터 승급',
       },
       {
-        skill: '문서검수',
-        level: 2,
-        completedCount: 9,
-        avgRating: 4.5,
-        onTimeRate: 95,
+        skill: '포장',
+        level: 1,
+        completedCount: 1,
+        avgRating: 4.3,
+        onTimeRate: 96,
         work24Hours: 18,
+        nextLevelRemaining: '2건 더 수행 시 Lv.2 기초 승급',
       },
     ],
     availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(15, 18),
-      rangeHours(15, 18),
-      []
+      [0, 1, 2, 13, 14, 15, 16, 22, 23],
+      [13, 14, 15, 16, 22, 23],
+      [0, 1, 2, 13, 14, 15, 16]
     ),
-    dateExceptions: {},
-    hourlyRate: 19500,
-    completedCount: 9,
-    onTimeRate: 95,
-    rehireRate: 88,
+    dateExceptions: {
+      [addDaysISO(BASE_TODAY_DATE, 1)]: [0, 1, 2, 13, 14, 15, 16, 22, 23],
+    },
+    hourlyRate: 20000,
+    completedCount: 27,
+    onTimeRate: 99,
+    rehireRate: 94,
     verifiedIdentity: true,
     work24Certified: true,
-    work24CourseName: '홍보 문안 작성 및 교정 실무 과정 (가상)',
-    work24Hours: 18,
-    work24CompletedDate: '2026-09-30',
-    roleSpecialty: '검수·통합',
-    recentHoursWithDemoCompany: 0,
-    recentContractsWithDemoCompany: 0,
+    work24CourseName: '중소 제조 완제품 품질 검수 및 불량 판정 과정 (가상)',
+    work24Hours: 32,
+    work24CompletedDate: '2026-08-22',
+    roleSpecialty: '제품 검수',
+    recentHoursWithDemoCompany: 4,
+    recentContractsWithDemoCompany: 1,
   },
   {
     id: 't-j',
@@ -978,6 +1094,14 @@ export const TALENTS: Talent[] = [
         work24Hours: 24,
       },
       {
+        skill: '데이터 입력',
+        level: 3,
+        completedCount: 12,
+        avgRating: 4.5,
+        onTimeRate: 96,
+        work24Hours: 24,
+      },
+      {
         skill: '제품 검수',
         level: 3,
         completedCount: 11,
@@ -988,14 +1112,14 @@ export const TALENTS: Talent[] = [
       },
     ],
     availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(18, 21),
-      rangeHours(18, 21),
-      rangeHours(14, 18)
+      [0, 1, 2, 3, 4, 18, 19, 20, 22, 23],
+      [18, 19, 20, 22, 23],
+      [0, 1, 2, 3, 4, 14, 15, 16, 17]
     ),
     dateExceptions: {
-      [addDaysISO(BASE_TODAY_DATE, 1)]: rangeHours(14, 18),
+      [addDaysISO(BASE_TODAY_DATE, 1)]: [0, 1, 2, 3, 4, 14, 15, 16, 17, 22, 23],
     },
-    hourlyRate: 19000,
+    hourlyRate: 18000,
     completedCount: 22,
     onTimeRate: 96,
     rehireRate: 85,
@@ -1014,139 +1138,20 @@ export const TALENTS: Talent[] = [
     region: '김해',
     workModes: ['현장 방문'],
     visitRegions: ['김해'],
-    skills: ['제품포장', '완충포장'],
+    skills: ['포장', '완충포장', '라벨·송장부착', '육안검수'],
+    // ④ 포장·검수 모두 신규: 포장 Lv.1 (0건), 제품 검수 Lv.1 (0건), 고용24 인증 완료
     skillDetails: [
       {
-        skill: '제품 포장',
+        skill: '포장',
         level: 1,
         completedCount: 0,
         avgRating: null,
         onTimeRate: 0,
-        work24Hours: 0,
-      },
-    ],
-    availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(9, 14),
-      rangeHours(9, 14),
-      rangeHours(9, 14)
-    ),
-    dateExceptions: {},
-    hourlyRate: 17500,
-    completedCount: 0,
-    onTimeRate: 0,
-    rehireRate: 0,
-    verifiedIdentity: true,
-    work24Certified: false,
-    roleSpecialty: '제품 포장',
-    recentHoursWithDemoCompany: 0,
-    recentContractsWithDemoCompany: 0,
-    isNewNoReviews: true,
-  },
-  {
-    id: 't-m',
-    alias: '인재 M',
-    region: '김해',
-    workModes: ['현장 방문', '원격'],
-    visitRegions: ['김해', '창원'],
-    skills: ['제품포장', '완충포장', '라벨·송장부착', '육안검수', '치수·수량확인'],
-    skillDetails: [
-      {
-        skill: '제품 포장',
-        level: 3,
-        completedCount: 15,
-        avgRating: 4.7,
-        onTimeRate: 97,
-        work24Hours: 24,
-        nextLevelRemaining: '10건 더 수행 시 Lv.4 전문 승급',
-      },
-      {
-        skill: '제품 검수',
-        level: 2,
-        completedCount: 5,
-        avgRating: 4.4,
-        onTimeRate: 96,
         work24Hours: 16,
+        nextLevelRemaining: '수행 3건 완료 시 Lv.2 기초로 자동 승급',
       },
-    ],
-    availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(9, 12),
-      rangeHours(9, 12),
-      rangeHours(9, 12)
-    ),
-    dateExceptions: {
-      [addDaysISO(BASE_TODAY_DATE, 1)]: rangeHours(9, 12),
-      [addDaysISO(BASE_TODAY_DATE, 2)]: rangeHours(9, 13),
-    },
-    hourlyRate: 18500,
-    completedCount: 20,
-    onTimeRate: 97,
-    rehireRate: 90,
-    verifiedIdentity: true,
-    work24Certified: true,
-    work24CourseName: '스마트 물류 완충 포장 및 출고 실무 과정 (가상)',
-    work24Hours: 24,
-    work24CompletedDate: '2026-09-20',
-    roleSpecialty: '제품 포장',
-    recentHoursWithDemoCompany: 6,
-    recentContractsWithDemoCompany: 2,
-  },
-  {
-    id: 't-n',
-    alias: '인재 N',
-    region: '김해',
-    workModes: ['현장 방문'],
-    visitRegions: ['김해', '창원'],
-    skills: ['육안검수', '불량분류', '치수·수량확인', '제품포장'],
-    skillDetails: [
       {
         skill: '제품 검수',
-        level: 4,
-        completedCount: 26,
-        avgRating: 4.8,
-        onTimeRate: 99,
-        work24Hours: 32,
-        nextLevelRemaining: '검수 리드 이력 6건 추가 시 Lv.5 마스터 승급',
-      },
-      {
-        skill: '제품 포장',
-        level: 2,
-        completedCount: 6,
-        avgRating: 4.3,
-        onTimeRate: 96,
-        work24Hours: 18,
-      },
-    ],
-    availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(13, 17),
-      rangeHours(13, 17),
-      rangeHours(13, 17)
-    ),
-    dateExceptions: {
-      [addDaysISO(BASE_TODAY_DATE, 1)]: rangeHours(13, 17),
-    },
-    hourlyRate: 20000,
-    completedCount: 32,
-    onTimeRate: 99,
-    rehireRate: 94,
-    verifiedIdentity: true,
-    work24Certified: true,
-    work24CourseName: '중소 제조 완제품 품질 검수 및 불량 판정 과정 (가상)',
-    work24Hours: 32,
-    work24CompletedDate: '2026-08-22',
-    roleSpecialty: '제품 검수',
-    recentHoursWithDemoCompany: 4,
-    recentContractsWithDemoCompany: 1,
-  },
-  {
-    id: 't-o',
-    alias: '인재 O',
-    region: '김해',
-    workModes: ['현장 방문'],
-    visitRegions: ['김해'],
-    skills: ['제품포장', '완충포장', '라벨·송장부착'],
-    skillDetails: [
-      {
-        skill: '제품 포장',
         level: 1,
         completedCount: 0,
         avgRating: null,
@@ -1169,7 +1174,7 @@ export const TALENTS: Talent[] = [
     rehireRate: 0,
     verifiedIdentity: true,
     work24Certified: true,
-    work24CourseName: '기초 물류 포장 및 라벨링 입문 과정 (가상)',
+    work24CourseName: '기초 물류 포장 및 품질 검수 입문 과정 (가상)',
     work24Hours: 16,
     work24CompletedDate: '2026-11-15',
     roleSpecialty: '포장 보조',
@@ -1209,7 +1214,7 @@ export const COMPANIES: CompanyProfile[] = [
 export const DEFAULT_DEMO_TASK: TaskRequest = {
   productId: 'prod-100-catalog',
   title: '공개 제품 자료 정리 100건',
-  category: '사무·자료',
+  category: '사무',
   taskType: '자료 정리',
   workMode: '원격',
   scope:
@@ -1239,9 +1244,9 @@ export const DEFAULT_DEMO_TASK: TaskRequest = {
 
 export const PACK_INSPECT_DEMO_TASK: TaskRequest = {
   productId: 'prod-pack-inspect-bundle',
-  title: '소량 제품 포장 후 최종 검수 (6인시 · 김해 현장)',
+  title: '포장 후 최종 검수까지 (6인시 · 김해 현장)',
   category: '포장',
-  taskType: '제품 포장',
+  taskType: '포장',
   workMode: '현장 방문',
   isPackInspectBundle: true,
   scope:
@@ -1253,7 +1258,7 @@ export const PACK_INSPECT_DEMO_TASK: TaskRequest = {
   workEndHour: 18,
   includeWeekends: true,
   budgetCap: 130000,
-  requiredSkills: ['제품포장', '라벨·송장부착', '육안검수', '불량분류'],
+  requiredSkills: ['포장', '라벨·송장부착', '육안검수', '불량분류'],
   minSkillLevel: 2,
   checklist: [
     { id: 'chk-pack-1', label: '포장 규격 및 완충재 기준 준수 확인 (120개)', checked: false },
@@ -1284,11 +1289,25 @@ export const PACK_INSPECT_DEMO_TASK: TaskRequest = {
   isUnreleasedPrototypePhysical: false,
 };
 
+export const NIGHT_24H_DEMO_TASK: TaskRequest = {
+  ...DEFAULT_DEMO_TASK,
+  title: '야간·새벽 공개 제품 자료 정리 (6인시 · 22:00–06:00)',
+  scope:
+    '익일 오전 출고·상담 전까지 완료가 필요한 공개 규격표·데이터 정리 6인시 분량 (22:00–06:00 야간·새벽 구간 집중 배정)',
+  requiredHours: 6,
+  deadlineDate: addDaysISO(BASE_TODAY_DATE, 1),
+  deadlineHour: 6,
+  workStartHour: 22,
+  workEndHour: 6,
+  includeWeekends: true,
+  budgetCap: 130000,
+};
+
 export const SMALL_1H_DEMO_TASK: TaskRequest = {
   productId: 'prod-small-10-items',
   title: '상품 정보 10건 정리 (1인시 소규모)',
   category: '온라인 판매',
-  taskType: '상품 정보 정리·등록',
+  taskType: '상품 등록',
   workMode: '원격',
   scope: '신규 입고 상품 10건의 품목명, 옵션, 판매가 정리 및 자체 검수',
   requiredHours: 1,
@@ -1384,16 +1403,16 @@ export const INITIAL_OFFERED_TASKS: OfferedTaskItem[] = [
   {
     id: 'offer-2',
     companyRegion: '김해시 주촌면 · 제조 소기업 (현장)',
-    title: '소량 제품 완충·박스 포장 (100개)',
-    taskType: '제품 포장',
+    title: '소량 제품 포장 (100개)',
+    taskType: '포장',
     workMode: '현장 방문',
     workRegion: '경남 김해시 주촌면 (계약 확정 후 상세 주소 공개)',
-    role: '제품 포장 (3시간)',
+    role: '포장 작업 (3시간)',
     timeWindow: `${formatShortDateKR(addDaysISO(BASE_TODAY_DATE, 1))} 09:00–12:00`,
     hours: 3,
     pay: 55500,
-    requiredSkill: '제품 포장',
-    minLevel: 2,
+    requiredSkill: '포장',
+    minLevel: 1,
     dataGrade: '허용',
     status: '대기',
   },

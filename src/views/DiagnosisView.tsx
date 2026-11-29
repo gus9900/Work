@@ -11,8 +11,8 @@ type IndustryType = '제조 소기업' | '온라인 판매' | '행사·서비스
 type RepeatTaskType =
   | '제품 자료·규격 정리'
   | '홍보 이미지·문구'
-  | '상품 정보 정리·등록'
-  | '제품 포장'
+  | '상품 등록'
+  | '포장'
   | '제품 검수'
   | '핵심 공정·대면 영업';
 type MonthlyVolume = '월 5건 이하 (단발)' | '월 6~15건 (반복)' | '월 16건 이상 (상시)';
@@ -35,13 +35,20 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
     if (rt === '홍보 이미지·문구') {
       return products.find((p) => p.id === 'prod-promo-img') ?? products[0];
     }
-    if (rt === '상품 정보 정리·등록') {
+    if (rt === '상품 등록') {
       return products.find((p) => p.id === 'prod-mall-reg') ?? products[0];
     }
-    if (rt === '제품 포장' || rt === '제품 검수') {
+    if (rt === '포장') {
       return (
         products.find((p) => p.id === 'prod-pack-inspect-bundle') ??
-        products.find((p) => p.category === '포장' || p.category === '제품 검수') ??
+        products.find((p) => p.taskType === '포장') ??
+        products[0]
+      );
+    }
+    if (rt === '제품 검수') {
+      return (
+        products.find((p) => p.id === 'prod-inspect-visual') ??
+        products.find((p) => p.taskType === '제품 검수') ??
         products[0]
       );
     }
@@ -58,7 +65,7 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
       setDeadline('당일 마감 (8시간 내)');
     } else if (type === 'pack') {
       setIndustry('온라인 판매');
-      setRepeatTask('제품 포장');
+      setRepeatTask('포장');
       setVolume('월 6~15건 (반복)');
       setStaff('일부 인력 있으나 과부하');
       setDataType('공개 자료 (카탈로그·웹 정보)');
@@ -77,7 +84,7 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
   let verdict: '외부 위탁 적합' | '부분 적합' | '내부 처리 권장' = '외부 위탁 적합';
   let reasons: string[] = [];
   let recommendedProduct: TaskProduct | null = products[0];
-  const isOnsitePackInspect = repeatTask === '제품 포장' || repeatTask === '제품 검수';
+  const isOnsitePackInspect = repeatTask === '포장' || repeatTask === '제품 검수';
 
   if (
     dataType === '기밀·핵심 설계도면·원가' ||
@@ -192,10 +199,10 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
                 onChange={(e) => setRepeatTask(e.target.value as RepeatTaskType)}
                 className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-sm font-medium text-[#1F2038]"
               >
-                <option value="제품 자료·규격 정리">제품 자료·규격 정리 (사무·자료)</option>
+                <option value="제품 자료·규격 정리">제품 자료·규격 정리 (사무)</option>
                 <option value="홍보 이미지·문구">홍보 이미지·문구 (홍보)</option>
-                <option value="상품 정보 정리·등록">상품 정보 정리·등록 (온라인 판매)</option>
-                <option value="제품 포장">제품 포장 (현장 방문)</option>
+                <option value="상품 등록">상품 등록 (온라인 판매)</option>
+                <option value="포장">포장 (현장 방문)</option>
                 <option value="제품 검수">제품 검수 (현장 방문)</option>
                 <option value="핵심 공정·대면 영업">핵심 공정·대면 영업</option>
               </select>
@@ -321,8 +328,8 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
                 <span>{recommendedProduct.requiredHours}인시</span>
               </div>
               <p className="text-base font-bold text-[#1F2038]">{recommendedProduct.title}</p>
-              {(recommendedProduct.category === '포장' ||
-                recommendedProduct.category === '제품 검수') && (
+              {(recommendedProduct.taskType === '포장' ||
+                recommendedProduct.taskType === '제품 검수') && (
                 <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 leading-relaxed">
                   ※ 현장 방문 업무입니다. 안전수칙·포장재/검수 기준표를 사전 준비해 주세요. 최종 품질 책임은 기업에 있습니다.
                 </p>

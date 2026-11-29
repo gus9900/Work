@@ -16,6 +16,7 @@ import {
   SecurityGrade,
   SkillLevelNum,
   TaskCategory,
+  TaskWorkType,
   WorkMode,
 } from '../types/iljogak';
 import { getSkillLevelMeta } from '../data/mockData';
@@ -61,17 +62,18 @@ export const IljogakLogo: React.FC<{ dark?: boolean }> = ({ dark = true }) => (
 
 export const TaskTypeBadge: React.FC<{
   category: TaskCategory;
+  taskType?: TaskWorkType;
   workMode?: WorkMode;
   compact?: boolean;
-}> = ({ category, workMode, compact = false }) => {
-  const map: Record<
+}> = ({ category, taskType, workMode, compact = false }) => {
+  const categoryMap: Record<
     TaskCategory,
     { icon: React.ReactNode; style: string; label: string }
   > = {
-    '사무·자료': {
+    사무: {
       icon: <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />,
       style: 'bg-indigo-50 text-[#4B3AD0] border-indigo-200',
-      label: '사무·자료',
+      label: '사무',
     },
     홍보: {
       icon: <Megaphone className="w-3.5 h-3.5 shrink-0" />,
@@ -85,17 +87,42 @@ export const TaskTypeBadge: React.FC<{
     },
     포장: {
       icon: <Package className="w-3.5 h-3.5 shrink-0" />,
-      style: 'bg-amber-50 text-amber-900 border-amber-200',
+      style: 'bg-amber-50 text-amber-800 border-amber-200',
       label: '포장',
-    },
-    '제품 검수': {
-      icon: <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />,
-      style: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-      label: '제품 검수',
     },
   };
 
-  const info = map[category];
+  let info = categoryMap[category] ?? categoryMap['사무'];
+
+  // 같은 계열(amber) 안에서 포장(연한 톤) vs 제품 검수(진한 톤)를 명도·테두리로 명확히 구분 (§3)
+  if (taskType === '제품 검수') {
+    info = {
+      icon: <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />,
+      style: 'bg-amber-100 text-amber-950 border-amber-400',
+      label: '제품 검수',
+    };
+  } else if (taskType === '포장') {
+    info = {
+      icon: <Package className="w-3.5 h-3.5 shrink-0" />,
+      style: 'bg-amber-50 text-amber-800 border-amber-200',
+      label: '포장',
+    };
+  } else if (taskType === '자료 정리' || taskType === '데이터 입력') {
+    info = {
+      ...categoryMap['사무'],
+      label: taskType,
+    };
+  } else if (taskType === '홍보 이미지') {
+    info = {
+      ...categoryMap['홍보'],
+      label: '홍보 이미지',
+    };
+  } else if (taskType === '상품 등록') {
+    info = {
+      ...categoryMap['온라인 판매'],
+      label: '상품 등록',
+    };
+  }
 
   return (
     <span className="inline-flex items-center gap-1.5 flex-wrap">

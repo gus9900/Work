@@ -25,7 +25,6 @@ import {
   SkillLevelNum,
   Talent,
   TalentReview,
-  TaskCategory,
   TaskRequest,
   TaskWorkType,
   VisitRegion,
@@ -37,17 +36,18 @@ import {
   BASE_TODAY_DATE,
   DEFAULT_DEMO_TASK,
   formatShortDateKR,
+  getCategoryForTaskType,
+  getMetaForTaskType,
   getNextFridayISO,
-  getTaxonomyForCategory,
   IMPOSSIBLE_DEADLINE_TASK,
   MULTI_DAY_DEMO_TASK,
+  NIGHT_24H_DEMO_TASK,
   PACK_INSPECT_DEMO_TASK,
   SKILL_LEVEL_CRITERIA,
   SMALL_1H_DEMO_TASK,
-  TASK_CATEGORIES,
   TASK_WORK_TYPES,
 } from '../data/mockData';
-import { runRuleBasedMatching } from '../utils/matchingEngine';
+import { includesNightHours, runRuleBasedMatching } from '../utils/matchingEngine';
 import {
   formatKRW,
   getSecurityGrade,
@@ -150,7 +150,14 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   };
 
   const loadScenario = (
-    type: 'default' | 'small1h' | 'packinspect' | 'multiday' | 'impossible' | 'confidential'
+    type:
+      | 'default'
+      | 'small1h'
+      | 'packinspect'
+      | 'night24h'
+      | 'multiday'
+      | 'impossible'
+      | 'confidential'
   ) => {
     setHoursWarning(null);
     if (type === 'default') {
@@ -168,6 +175,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
       setHoursInputRaw(String(PACK_INSPECT_DEMO_TASK.requiredHours));
       setDateQuickMode('tomorrow');
       setStep(1);
+    } else if (type === 'night24h') {
+      onChangeTask({ ...NIGHT_24H_DEMO_TASK });
+      setHoursInputRaw(String(NIGHT_24H_DEMO_TASK.requiredHours));
+      setDateQuickMode('tomorrow');
+      setStep(2);
     } else if (type === 'multiday') {
       onChangeTask({ ...MULTI_DAY_DEMO_TASK });
       setHoursInputRaw(String(MULTI_DAY_DEMO_TASK.requiredHours));
@@ -189,18 +201,18 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     }
   };
 
-  const handleCategoryChange = (nextCat: TaskCategory) => {
-    const meta = getTaxonomyForCategory(nextCat);
-    const isOnsite = meta.defaultWorkMode === '현장 방문';
+  const handleTaskTypeChange = (nextType: TaskWorkType) => {
+    const meta = getMetaForTaskType(nextType);
+    const isOnsite = meta.workMode === '현장 방문';
     onChangeTask({
       ...task,
-      category: nextCat,
-      taskType: meta.subTypes[0],
-      workMode: meta.defaultWorkMode,
+      category: meta.category,
+      taskType: nextType,
+      workMode: meta.workMode,
       isPackInspectBundle: false,
       requiredSkills: [...meta.defaultSkills],
       checklist: meta.defaultChecklist.map((label, idx) => ({
-        id: `chk-cat-${idx}`,
+        id: `chk-type-${idx}`,
         label,
         checked: false,
       })),
@@ -213,12 +225,22 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
         : task.workEnvironment,
       safetyGearProvided: isOnsite ? (task.safetyGearProvided ?? true) : task.safetyGearProvided,
       productHandling: isOnsite ? (task.productHandling ?? '일반') : task.productHandling,
-      packagingQuantity: nextCat === '포장' ? (task.packagingQuantity ?? 100) : task.packagingQuantity,
-      packingMaterialOwner: nextCat === '포장' ? (task.packingMaterialOwner ?? '기업 제공') : task.packingMaterialOwner,
-      inspectionQuantity: nextCat === '제품 검수' ? (task.inspectionQuantity ?? 150) : task.inspectionQuantity,
-      inspectionCriteriaText: nextCat === '제품 검수' ? (task.inspectionCriteriaText ?? '외관 스크래치·파손·라벨 누락·수량 일치 확인') : task.inspectionCriteriaText,
-      defectRuleText: nextCat === '제품 검수' ? (task.defectRuleText ?? '기준표 외관 훼손·수량 미달 시 불량 분리 기록') : task.defectRuleText,
-      defectRecordMethod: nextCat === '제품 검수' ? (task.defectRecordMethod ?? '사진 첨부') : task.defectRecordMethod,
+      packagingQuantity:
+        nextType === '포장' ? (task.packagingQuantity ?? 100) : task.packagingQuantity,
+      packingMaterialOwner:
+        nextType === '포장' ? (task.packingMaterialOwner ?? '기업 제공') : task.packingMaterialOwner,
+      inspectionQuantity:
+        nextType === '제품 검수' ? (task.inspectionQuantity ?? 150) : task.inspectionQuantity,
+      inspectionCriteriaText:
+        nextType === '제품 검수'
+          ? (task.inspectionCriteriaText ?? '외관 스크래치·파손·라벨 누락·수량 일치 확인')
+          : task.inspectionCriteriaText,
+      defectRuleText:
+        nextType === '제품 검수'
+          ? (task.defectRuleText ?? '기준표 외관 훼손·수량 미달 시 불량 분리 기록')
+          : task.defectRuleText,
+      defectRecordMethod:
+        nextType === '제품 검수' ? (task.defectRecordMethod ?? '사진 첨부') : task.defectRecordMethod,
     });
   };
 
@@ -260,6 +282,13 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-900 whitespace-nowrap"
           >
             포장+검수 6인시 현장
+          </button>
+          <button
+            type="button"
+            onClick={() => loadScenario('night24h')}
+            className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-xs font-bold text-[#4B3AD0] whitespace-nowrap"
+          >
+            야간·새벽 22–06시
           </button>
           <button
             type="button"
@@ -330,7 +359,17 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-bold text-[#1F2038]">1단계. 업무 범위 및 분량 입력</h3>
-              <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <TaskTypeBadge
+                  category={task.category}
+                  taskType={task.taskType}
+                  workMode={task.workMode}
+                  compact
+                />
+                {task.isPackInspectBundle && (
+                  <TaskTypeBadge category="포장" taskType="제품 검수" compact />
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -345,15 +384,17 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-600">업무 분류 (5대 분류)</label>
+                <label className="block text-xs font-semibold text-slate-600">
+                  업무 유형 (6개 유형 · 평판 기준)
+                </label>
                 <select
-                  value={task.category}
-                  onChange={(e) => handleCategoryChange(e.target.value as TaskCategory)}
-                  className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-sm font-medium text-[#1F2038]"
+                  value={task.taskType}
+                  onChange={(e) => handleTaskTypeChange(e.target.value as TaskWorkType)}
+                  className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-sm font-semibold text-[#5B49E0]"
                 >
-                  {TASK_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
+                  {TASK_WORK_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t} ({getCategoryForTaskType(t)})
                     </option>
                   ))}
                 </select>
@@ -361,21 +402,14 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-600">
-                  유사 업무 평판 기준 유형
+                  스토어 대분류 (4대 분류 자동 매핑)
                 </label>
-                <select
-                  value={task.taskType}
-                  onChange={(e) =>
-                    onChangeTask({ ...task, taskType: e.target.value as TaskWorkType })
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-sm font-semibold text-[#5B49E0]"
-                >
-                  {TASK_WORK_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-[#1F2038] flex items-center justify-between">
+                  <span>{task.category}</span>
+                  <span className="text-[11px] font-normal text-slate-500">
+                    기본 {task.workMode}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -407,7 +441,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 </div>
               </div>
 
-              {(task.category === '포장' || task.category === '제품 검수') && (
+              {(task.taskType === '포장' || task.taskType === '제품 검수') && (
                 <label className="inline-flex items-center gap-2 text-xs font-bold text-[#5B49E0] cursor-pointer bg-white px-3.5 py-2 rounded-xl border border-[#8B7FFB]/40">
                   <input
                     type="checkbox"
@@ -522,7 +556,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             )}
 
             {/* Conditional Packaging Inputs */}
-            {(task.category === '포장' || task.isPackInspectBundle) && (
+            {(task.taskType === '포장' || task.isPackInspectBundle) && (
               <div className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#1F2038]">
                   <Package className="w-4 h-4 text-[#5B49E0]" />
@@ -588,7 +622,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             )}
 
             {/* Conditional Inspection Inputs */}
-            {(task.category === '제품 검수' || task.isPackInspectBundle) && (
+            {(task.taskType === '제품 검수' || task.isPackInspectBundle) && (
               <div className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#1F2038]">
                   <ClipboardCheck className="w-4 h-4 text-[#5B49E0]" />
@@ -791,7 +825,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 {[
                   { id: 'today' as const, label: '오늘', date: BASE_TODAY_DATE },
                   { id: 'tomorrow' as const, label: '내일', date: tomorrowDate },
-                  { id: 'friday' as const, label: '다음 금요일', date: fridayDate },
+                  { id: 'friday' as const, label: '이번 주 금요일', date: fridayDate },
                   { id: 'custom' as const, label: '직접 선택', date: task.deadlineDate },
                 ].map((q) => {
                   const active =
@@ -834,9 +868,53 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 />
               </div>
 
+              {/* Quick Work Window Presets (24h / Day / Night) */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs font-semibold text-slate-500">작업 가능 시간대 빠른 설정:</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeTask({ ...task, workStartHour: 0, workEndHour: 24 })
+                  }
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                    task.workStartHour === 0 && task.workEndHour === 24
+                      ? 'bg-[#1F2038] border-[#1F2038] text-[#D9F98F]'
+                      : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
+                  }`}
+                >
+                  24시간 전체 (00:00–24:00)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeTask({ ...task, workStartHour: 9, workEndHour: 18 })
+                  }
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                    task.workStartHour === 9 && task.workEndHour === 18
+                      ? 'bg-[#5B49E0] border-[#5B49E0] text-white'
+                      : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
+                  }`}
+                >
+                  주간 (09:00–18:00)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeTask({ ...task, workStartHour: 22, workEndHour: 6 })
+                  }
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                    task.workStartHour === 22 && task.workEndHour === 6
+                      ? 'bg-[#5B49E0] border-[#5B49E0] text-white'
+                      : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
+                  }`}
+                >
+                  야간·새벽 (22:00–06:00)
+                </button>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
                 <label className="space-y-1 text-xs">
-                  <span className="block font-semibold text-slate-600">마감 시각 (1시간 단위)</span>
+                  <span className="block font-semibold text-slate-600">마감 시각 (1~24시)</span>
                   <select
                     value={task.deadlineHour}
                     onChange={(e) =>
@@ -844,49 +922,63 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                     }
                     className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-2 text-xs font-semibold text-[#1F2038] tabular-nums"
                   >
-                    {[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map((h) => (
+                    {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
                       <option key={h} value={h}>
-                        {h}:00 마감
+                        {String(h).padStart(2, '0')}:00 마감
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label className="space-y-1 text-xs">
-                  <span className="block font-semibold text-slate-600">작업 시작 허용</span>
+                  <span className="block font-semibold text-slate-600">작업 시작 허용 (0~23시)</span>
                   <select
                     value={task.workStartHour}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const nextStart = Number(e.target.value);
                       onChangeTask({
                         ...task,
-                        workStartHour: Math.min(Number(e.target.value), task.workEndHour - 1),
-                      })
-                    }
+                        workStartHour: nextStart,
+                        workEndHour:
+                          nextStart === task.workEndHour
+                            ? nextStart === 23
+                              ? 24
+                              : nextStart + 1
+                            : task.workEndHour,
+                      });
+                    }}
                     className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-2 text-xs font-semibold text-[#1F2038] tabular-nums"
                   >
-                    {[9, 10, 11, 12, 13, 14].map((h) => (
+                    {Array.from({ length: 24 }, (_, h) => h).map((h) => (
                       <option key={h} value={h}>
-                        {h}:00부터
+                        {String(h).padStart(2, '0')}:00부터
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label className="space-y-1 text-xs">
-                  <span className="block font-semibold text-slate-600">일일 작업 종료 허용</span>
+                  <span className="block font-semibold text-slate-600">일일 작업 종료 허용 (1~24시)</span>
                   <select
                     value={task.workEndHour}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const nextEnd = Number(e.target.value);
                       onChangeTask({
                         ...task,
-                        workEndHour: Math.max(Number(e.target.value), task.workStartHour + 1),
-                      })
-                    }
+                        workEndHour: nextEnd,
+                        workStartHour:
+                          nextEnd === task.workStartHour
+                            ? nextEnd === 24
+                              ? 0
+                              : nextEnd - 1
+                            : task.workStartHour,
+                      });
+                    }}
                     className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3 py-2 text-xs font-semibold text-[#1F2038] tabular-nums"
                   >
-                    {[15, 16, 17, 18, 19, 20, 21].map((h) => (
+                    {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
                       <option key={h} value={h}>
-                        {h}:00까지
+                        {String(h).padStart(2, '0')}:00까지
                       </option>
                     ))}
                   </select>
@@ -904,6 +996,21 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   <span>주말(토·일) 작업 포함</span>
                 </label>
               </div>
+
+              {includesNightHours(task.workStartHour, task.workEndHour) && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex items-start gap-2.5 text-xs text-amber-950">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">야간 근무 관련 법정 요건 확인 필요</p>
+                    <p className="mt-0.5 leading-relaxed">
+                      선택하신 작업 가능 시간대(
+                      {String(task.workStartHour).padStart(2, '0')}:00–
+                      {String(task.workEndHour).padStart(2, '0')}:00)에 야간·새벽 구간(22:00–06:00)이
+                      포함되어 있습니다. 시간제 근로형 계약 시 야간근로 가산수당·휴게시간 등 법정 요건을 확인해 주세요.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* 3. Required Skills & Min Skill Level */}

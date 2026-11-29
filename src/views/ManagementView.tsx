@@ -106,9 +106,9 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
 
   const isOnsiteTask = task.workMode === '현장 방문';
   const showPackagingPanel =
-    task.category === '포장' || Boolean(task.isPackInspectBundle);
+    task.taskType === '포장' || Boolean(task.isPackInspectBundle);
   const showInspectionPanel =
-    task.category === '제품 검수' || Boolean(task.isPackInspectBundle);
+    task.taskType === '제품 검수' || Boolean(task.isPackInspectBundle);
 
   const triggerAbsenceSimulation = () => {
     const targetMember = assignedMembers[1] ?? assignedMembers[0];
@@ -210,7 +210,15 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-bold text-[#1F2038]">매칭 이후 업무 관리 및 정산</h2>
-            <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+            <TaskTypeBadge
+              category={task.category}
+              taskType={task.taskType}
+              workMode={task.workMode}
+              compact
+            />
+            {task.isPackInspectBundle && (
+              <TaskTypeBadge category="포장" taskType="제품 검수" compact />
+            )}
           </div>
           <p className="text-sm text-slate-600">
             중간 제출, 수정 요청, 완료 조건 검수, 불참·불량 이상 발생 시 대응까지 한 화면에서 관리합니다.

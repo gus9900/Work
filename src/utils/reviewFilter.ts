@@ -198,10 +198,10 @@ export function summarizeTalentReputation(
       : Math.round((list.reduce((s, r) => s + r.rating, 0) / list.length) * 10) / 10;
 
   const relatedType: TaskWorkType | null =
-    currentTaskType === '제품 포장'
+    currentTaskType === '포장'
       ? '제품 검수'
       : currentTaskType === '제품 검수'
-        ? '제품 포장'
+        ? '포장'
         : null;
   const relatedList = relatedType
     ? publicReviews.filter((r) => r.taskType === relatedType)
@@ -241,29 +241,36 @@ export function summarizeTalentReputation(
 export const FILTER_DEMO_PRESETS = [
   {
     id: 'valid-negative',
-    label: '정상 부정 리뷰 (게시됨)',
+    label: '정상 부정 리뷰 예시',
     text: '포장은 꼼꼼했지만 작업 속도가 예정보다 느렸고, 일부 박스의 라벨 위치가 기준과 달라 재부착했습니다.',
     completedVerified: true,
     repeatedSpam: false,
   },
   {
     id: 'malicious-abuse',
-    label: '악의적 인신공격 (보류)',
+    label: '인신공격 예시',
     text: '이 사람은 완전 무능하고 사기꾼이라 다음부터 절대 쓰면 안 됩니다.',
     completedVerified: true,
     repeatedSpam: false,
   },
   {
-    id: 'liability-dispute',
-    label: '배상 분쟁 주장 (사실 확인 필요)',
-    text: '배송 중 파손이 생겼으니 작업자가 전액 배상해라. 손해 봤다.',
+    id: 'pii-leak',
+    label: '개인정보 포함 예시',
+    text: '작업은 정확했고 검수 담당자 010-9876-5432로 연락해 수정 요청했습니다.',
     completedVerified: true,
     repeatedSpam: false,
   },
   {
-    id: 'pii-leak',
-    label: '개인정보 포함 (마스킹)',
-    text: '작업은 정확했고 검수 담당자 010-9876-5432로 연락해 수정 요청했습니다.',
+    id: 'unverified-author',
+    label: '미수행 작성자 예시',
+    text: '연락도 없이 작업을 지연하고 마감을 지키지 않았습니다.',
+    completedVerified: false,
+    repeatedSpam: false,
+  },
+  {
+    id: 'liability-dispute',
+    label: '배상 분쟁 주장 예시',
+    text: '배송 중 파손이 생겼으니 작업자가 전액 배상해라. 손해 봤다.',
     completedVerified: true,
     repeatedSpam: false,
   },

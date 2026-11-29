@@ -28,14 +28,14 @@ export type MenuId = CompanyMenuId | TalentMenuId;
 
 export type UserMode = 'company' | 'talent';
 
-export type TaskCategory = '사무·자료' | '홍보' | '온라인 판매' | '포장' | '제품 검수';
+export type TaskCategory = '사무' | '홍보' | '온라인 판매' | '포장';
 
 export type TaskWorkType =
   | '자료 정리'
   | '데이터 입력'
   | '홍보 이미지'
-  | '상품 정보 정리·등록'
-  | '제품 포장'
+  | '상품 등록'
+  | '포장'
   | '제품 검수';
 
 export type WorkMode = '원격' | '현장 방문';
@@ -130,7 +130,7 @@ export interface Talent {
     | '검수·통합'
     | '콘텐츠 제작'
     | '상품 등록'
-    | '제품 포장'
+    | '포장'
     | '포장 보조'
     | '제품 검수';
   recentHoursWithDemoCompany: number;

@@ -35,7 +35,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
             업무 상품 스토어 (전체 {products.length}개 표준 상품)
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            원격 5종(사무·자료, 홍보, 온라인 판매)과 현장 방문 5종(포장, 제품 검수, 묶음)을 다중 선택으로 비교하세요.
+            원격 5종(사무, 홍보, 온라인 판매)과 현장 방문 5종(포장, 제품 검수, 묶음)을 다중 선택으로 비교하세요.
           </p>
         </div>
 
@@ -85,11 +85,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
           >
             <div className="space-y-3.5">
               <div className="flex items-start justify-between gap-2">
-                <TaskTypeBadge
-                  category={product.category}
-                  workMode={product.workMode}
-                  compact
-                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <TaskTypeBadge
+                    category={product.category}
+                    taskType={product.taskType}
+                    workMode={product.workMode}
+                    compact
+                  />
+                  {product.isPackInspectBundle && (
+                    <TaskTypeBadge category="포장" taskType="제품 검수" compact />
+                  )}
+                </div>
                 <SecurityGradeIndicator grade={product.securityGrade} size="sm" />
               </div>
 

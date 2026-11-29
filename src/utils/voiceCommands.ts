@@ -37,11 +37,11 @@ export const VOICE_COMMAND_DICTIONARY: VoiceCommandRule[] = [
   {
     id: 'vc-store-inspect',
     phrases: ['제품 검수 업무 보여줘', '제품 검수 보여줘', '검수 업무 보여줘', '검수 업무'],
-    understoodLabel: '업무 상품 스토어 · 제품 검수 필터 열기',
+    understoodLabel: '업무 상품 스토어 · 포장(제품 검수 포함) 필터 열기',
     requiredMode: 'company',
     actionType: 'navigate',
     targetMenu: 'store',
-    filterCategory: '제품 검수',
+    filterCategory: '포장',
   },
   {
     id: 'vc-reg',

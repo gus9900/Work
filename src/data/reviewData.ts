@@ -237,12 +237,12 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['누락 없음', '정확함'],
   },
 
-  // 인재 D (상품 정보 정리·등록 4.6 + 자료 정리 4.1 + 제품 포장 4.2)
+  // 인재 D (상품 등록 4.6 + 자료 정리 4.1 + 포장 4.2 + 제품 검수 4.3)
   {
     id: 'rev-d-1',
     talentId: 't-d',
     authorLabel: '창원 생활용품사 O',
-    taskType: '상품 정보 정리·등록',
+    taskType: '상품 등록',
     rating: 4.6,
     criteria: { accuracy: 5, punctuality: 5, communication: 4, revision: 5, completeness: 4 },
     comment: '상품 옵션표와 고시정보 등록 시트가 정확하고 빠릅니다.',
@@ -256,7 +256,7 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     id: 'rev-d-2',
     talentId: 't-d',
     authorLabel: '김해 이커머스 P',
-    taskType: '상품 정보 정리·등록',
+    taskType: '상품 등록',
     rating: 4.6,
     criteria: { accuracy: 4, punctuality: 5, communication: 5, revision: 5, completeness: 4 },
     comment: '키워드 매핑이 꼼꼼하고 소통이 좋았습니다.',
@@ -270,7 +270,7 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     id: 'rev-d-3',
     talentId: 't-d',
     authorLabel: '창원 온라인 판매 Q',
-    taskType: '상품 정보 정리·등록',
+    taskType: '상품 등록',
     rating: 4.5,
     criteria: { accuracy: 4, punctuality: 5, communication: 4, revision: 5, completeness: 5 },
     comment: '이미지 규격 정리까지 누락 없음 상태로 마쳤습니다.',
@@ -284,7 +284,7 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     id: 'rev-d-4',
     talentId: 't-d',
     authorLabel: '창원 생활용품 출고센터',
-    taskType: '제품 포장',
+    taskType: '포장',
     rating: 4.2,
     criteria: {
       accuracy: 4,
@@ -301,6 +301,28 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     wouldRehire: true,
     status: 'published',
     keywords: ['포장 깔끔함', '파손 주의 철저'],
+  },
+  {
+    id: 'rev-d-5',
+    talentId: 't-d',
+    authorLabel: '김해 유통물류 센터',
+    taskType: '제품 검수',
+    rating: 4.3,
+    criteria: {
+      accuracy: 4,
+      punctuality: 5,
+      communication: 4,
+      revision: 4,
+      completeness: 4,
+      inspection: { defectDetection: 4, criteriaCompliance: 5, recordAccuracy: 4, alertSpeed: 4 },
+    },
+    comment: '기본 검수 기준표를 안정적으로 확인했고 체크 기록이 명확했습니다.',
+    createdAt: '2026-11-18',
+    completedVerified: true,
+    evidenceSubmitted: true,
+    wouldRehire: true,
+    status: 'published',
+    keywords: ['꼼꼼한 불량 검출', '기록이 상세함'],
   },
 
   // 인재 F (홍보 이미지)
@@ -343,12 +365,12 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['꼼꼼한 불량 검출', '기록이 상세함'],
   },
 
-  // 인재 M (제품 포장 Lv.3 · 제품 검수 Lv.2) — §5-6
+  // 인재 H (포장 Lv.3 · 제품 검수 Lv.1) — ② 포장 우수·검수 적음
   {
-    id: 'rev-m-1',
-    talentId: 't-m',
+    id: 'rev-h-1',
+    talentId: 't-h',
     authorLabel: '김해 생활용품 물류 A',
-    taskType: '제품 포장',
+    taskType: '포장',
     rating: 4.8,
     criteria: {
       accuracy: 5,
@@ -367,10 +389,10 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['포장 깔끔함', '파손 주의 철저', '납기 준수'],
   },
   {
-    id: 'rev-m-2',
-    talentId: 't-m',
+    id: 'rev-h-2',
+    talentId: 't-h',
     authorLabel: '창원 소형가전 유통 B',
-    taskType: '제품 포장',
+    taskType: '포장',
     rating: 4.7,
     criteria: {
       accuracy: 5,
@@ -389,10 +411,10 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['포장 깔끔함', '빠름', '누락 없음'],
   },
   {
-    id: 'rev-m-3',
-    talentId: 't-m',
+    id: 'rev-h-3',
+    talentId: 't-h',
     authorLabel: '김해 부품 제조사 C',
-    taskType: '제품 포장',
+    taskType: '포장',
     rating: 4.6,
     criteria: {
       accuracy: 4,
@@ -411,8 +433,8 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['포장 깔끔함', '파손 주의 철저', '작업 속도 느림'],
   },
   {
-    id: 'rev-m-4',
-    talentId: 't-m',
+    id: 'rev-h-4',
+    talentId: 't-h',
     authorLabel: '김해 생활용품 물류 D',
     taskType: '제품 검수',
     rating: 4.4,
@@ -433,10 +455,10 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['꼼꼼한 불량 검출', '소통 좋음'],
   },
   {
-    id: 'rev-m-dispute',
-    talentId: 't-m',
+    id: 'rev-h-dispute',
+    talentId: 't-h',
     authorLabel: '미확인 주장 계정',
-    taskType: '제품 포장',
+    taskType: '포장',
     rating: 1.5,
     criteria: {
       accuracy: 2,
@@ -455,10 +477,10 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: [],
   },
 
-  // 인재 N (제품 검수 Lv.4 · 제품 포장 Lv.2) — §5-6
+  // 인재 I (제품 검수 Lv.4 · 포장 Lv.1) — ① 검수 우수·포장 적음
   {
-    id: 'rev-n-1',
-    talentId: 't-n',
+    id: 'rev-i-1',
+    talentId: 't-i',
     authorLabel: '김해 정밀부품 제조 A',
     taskType: '제품 검수',
     rating: 4.9,
@@ -479,8 +501,8 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['꼼꼼한 불량 검출', '기록이 상세함', '납기 준수'],
   },
   {
-    id: 'rev-n-2',
-    talentId: 't-n',
+    id: 'rev-i-2',
+    talentId: 't-i',
     authorLabel: '창원 금속가공 B',
     taskType: '제품 검수',
     rating: 4.8,
@@ -501,8 +523,8 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['꼼꼼한 불량 검출', '기록이 상세함'],
   },
   {
-    id: 'rev-n-3',
-    talentId: 't-n',
+    id: 'rev-i-3',
+    talentId: 't-i',
     authorLabel: '김해 전자부품 C',
     taskType: '제품 검수',
     rating: 4.7,
@@ -523,10 +545,10 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
     keywords: ['꼼꼼한 불량 검출', '기록이 상세함', '대량 작업 후반 집중도 저하'],
   },
   {
-    id: 'rev-n-4',
-    talentId: 't-n',
+    id: 'rev-i-4',
+    talentId: 't-i',
     authorLabel: '김해 생활용품 D',
-    taskType: '제품 포장',
+    taskType: '포장',
     rating: 4.3,
     criteria: {
       accuracy: 4,
@@ -536,7 +558,7 @@ export const INITIAL_TALENT_REVIEWS: TalentReview[] = [
       completeness: 4,
       packaging: { condition: 5, specCompliance: 4, labelAccuracy: 4, speed: 4 },
     },
-    comment: '포장 깔끔함 기준을 잘 지키고 라벨 오차 없이 마무리했습니다.',
+    comment: '포장 깔끔함 기준을 잘 지키고 라벨 오차 없이 마무리했습니다. (표본 1건 참고)',
     createdAt: '2026-11-01',
     completedVerified: true,
     evidenceSubmitted: true,
@@ -561,8 +583,8 @@ export const INITIAL_COMPANY_REVIEWS: CompanyReview[] = [
   {
     id: 'crev-2',
     companyName: '김해 정밀부품 제조 소기업 (가상)',
-    authorAlias: '인재 M',
-    taskType: '제품 포장',
+    authorAlias: '인재 H',
+    taskType: '포장',
     clarity: 5,
     paymentSpeed: 5,
     scopeCompliance: 5,
@@ -574,7 +596,7 @@ export const INITIAL_COMPANY_REVIEWS: CompanyReview[] = [
     id: 'crev-3',
     companyName: '창원 생활용품 온라인 판매사 (가상)',
     authorAlias: '인재 D',
-    taskType: '상품 정보 정리·등록',
+    taskType: '상품 등록',
     clarity: 4,
     paymentSpeed: 5,
     scopeCompliance: 4,

@@ -40,6 +40,8 @@ import {
   addDaysISO,
   BASE_TODAY_DATE,
   formatShortDateKR,
+  getCategoryForTaskType,
+  rangeHours,
   SKILL_LEVEL_CRITERIA,
   TASK_WORK_TYPES,
 } from '../data/mockData';
@@ -80,7 +82,9 @@ const WEEKDAYS = [
   { day: 0, label: '일' },
 ];
 
-const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+const ALL_HOURS = rangeHours(0, 24);
+const DAY_HOURS = rangeHours(9, 21);
+const NIGHT_HOURS = [22, 23, 0, 1, 2, 3, 4, 5];
 
 // Locked assigned task slots for 인재 A (오늘 09:00–12:00 배정됨)
 const LOCKED_SLOTS = new Set(['1-9', '1-10', '1-11']);
@@ -88,11 +92,7 @@ const LOCKED_SLOTS = new Set(['1-9', '1-10', '1-11']);
 const VISIT_REGION_OPTIONS: VisitRegion[] = ['김해', '창원', '양산'];
 
 function workTypeToCategory(tType: TaskWorkType): TaskCategory {
-  if (tType === '홍보 이미지') return '홍보';
-  if (tType === '상품 정보 정리·등록') return '온라인 판매';
-  if (tType === '제품 포장') return '포장';
-  if (tType === '제품 검수') return '제품 검수';
-  return '사무·자료';
+  return getCategoryForTaskType(tType);
 }
 
 export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
@@ -130,6 +130,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
   // Calendar drag multi-select state (§5-11)
   const [dragPaintMode, setDragPaintMode] = useState<'add' | 'remove' | null>(null);
   const [exceptionDate, setExceptionDate] = useState<string>(addDaysISO(BASE_TODAY_DATE, 1));
+  const [calendarRange, setCalendarRange] = useState<'all' | 'day' | 'night'>('all');
 
   // Offer signature modal state (§5-8)
   const [signingOfferId, setSigningOfferId] = useState<string | null>(null);
@@ -235,16 +236,29 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
     }
   };
 
-  const applyWeeklyBatchPreset = (preset: 'morning' | 'afternoon' | 'clear') => {
+  const displayedCalendarHours =
+    calendarRange === 'day'
+      ? DAY_HOURS
+      : calendarRange === 'night'
+        ? NIGHT_HOURS
+        : ALL_HOURS;
+
+  const applyWeeklyBatchPreset = (
+    preset: 'morning' | 'afternoon' | 'night' | 'full24' | 'clear'
+  ) => {
     [1, 2, 3, 4, 5].forEach((d) => {
+      const locked = ALL_HOURS.filter((h) => LOCKED_SLOTS.has(`${d}-${h}`));
       if (preset === 'morning') {
         onUpdateTalentWeeklyHours(activeTalent.id, d, [9, 10, 11, 12]);
       } else if (preset === 'afternoon') {
-        const locked = HOURS.filter((h) => LOCKED_SLOTS.has(`${d}-${h}`));
         const next = [...new Set([...locked, 13, 14, 15, 16, 17])].sort((a, b) => a - b);
         onUpdateTalentWeeklyHours(activeTalent.id, d, next);
+      } else if (preset === 'night') {
+        const next = [...new Set([...locked, 0, 1, 2, 3, 4, 5, 22, 23])].sort((a, b) => a - b);
+        onUpdateTalentWeeklyHours(activeTalent.id, d, next);
+      } else if (preset === 'full24') {
+        onUpdateTalentWeeklyHours(activeTalent.id, d, ALL_HOURS);
       } else {
-        const locked = HOURS.filter((h) => LOCKED_SLOTS.has(`${d}-${h}`));
         onUpdateTalentWeeklyHours(activeTalent.id, d, locked);
       }
     });
@@ -771,7 +785,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                   </h3>
                 </div>
                 <p className="text-xs text-slate-600 mt-1">
-                  09:00~21:00 사이 시간 칸을 클릭하거나 마우스로 드래그해 한 번에 선택/해제하세요. 변경 즉시 기업 매칭 결과에 반영됩니다.
+                  00:00~24:00 전체 시간 칸을 클릭하거나 마우스로 드래그해 한 번에 선택/해제하세요. 변경 즉시 기업 매칭 결과에 반영됩니다.
                 </p>
               </div>
 
@@ -792,6 +806,20 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={() => applyWeeklyBatchPreset('night')}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-xs font-semibold text-[#4B3AD0]"
+                >
+                  야간·새벽 일괄(22–06시)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyWeeklyBatchPreset('full24')}
+                  className="px-3 py-1.5 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038]"
+                >
+                  평일 24시간 전체
+                </button>
+                <button
+                  type="button"
                   onClick={() => applyWeeklyBatchPreset('clear')}
                   className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600"
                 >
@@ -800,26 +828,51 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               </div>
             </div>
 
-            {/* Legend */}
-            <div className="flex flex-wrap items-center gap-4 text-xs">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded bg-[#5B49E0]" />
-                <span>가능 시간 (수정 가능)</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded bg-[#1F2038]" />
-                <span>이미 배정된 업무 (수정 불가)</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded bg-[#F7F7FC] border border-slate-300" />
-                <span>불가</span>
-              </span>
+            {/* Range Filter + Legend */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="inline-flex p-1 bg-[#F7F7FC] border border-slate-200 rounded-xl self-start">
+                {(
+                  [
+                    { id: 'all' as const, label: '전체 24시간 (00–24시)' },
+                    { id: 'day' as const, label: '주간 (09–21시)' },
+                    { id: 'night' as const, label: '야간·새벽 (22–06시)' },
+                  ] as const
+                ).map((rng) => (
+                  <button
+                    key={rng.id}
+                    type="button"
+                    onClick={() => setCalendarRange(rng.id)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                      calendarRange === rng.id
+                        ? 'bg-[#5B49E0] text-white'
+                        : 'text-slate-600 hover:text-[#1F2038]'
+                    }`}
+                  >
+                    {rng.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-[#5B49E0]" />
+                  <span>가능 시간 (수정 가능)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-[#1F2038]" />
+                  <span>이미 배정된 업무 (수정 불가)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-[#F7F7FC] border border-slate-300" />
+                  <span>불가</span>
+                </span>
+              </div>
             </div>
 
-            {/* 1-hour grid: 12 hourly rows x 7 weekdays */}
-            <div className="overflow-x-auto">
+            {/* 1-hour grid: up to 24 hourly rows x 7 weekdays */}
+            <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
               <table className="w-full min-w-[600px] text-xs border-collapse">
-                <thead>
+                <thead className="sticky top-0 bg-white z-10">
                   <tr>
                     <th className="py-2 text-left text-slate-500 font-semibold w-28">1시간 구간</th>
                     {WEEKDAYS.map((wd) => (
@@ -830,7 +883,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 tabular-nums">
-                  {HOURS.map((hour) => (
+                  {displayedCalendarHours.map((hour) => (
                     <tr key={hour}>
                       <td className="py-1.5 font-semibold text-slate-700">
                         {String(hour).padStart(2, '0')}:00–{String(hour + 1).padStart(2, '0')}:00
@@ -905,7 +958,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
             </div>
 
             <div className="flex flex-wrap gap-1.5 tabular-nums">
-              {HOURS.map((h) => {
+              {ALL_HOURS.map((h) => {
                 const active = exceptionHours.includes(h);
                 return (
                   <button
@@ -918,7 +971,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                         : 'bg-[#F7F7FC] border-slate-200 text-slate-500 hover:border-[#5B49E0]'
                     }`}
                   >
-                    {h}:00
+                    {String(h).padStart(2, '0')}:00
                   </button>
                 );
               })}
@@ -952,6 +1005,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                     <div className="space-y-1">
                       <TaskTypeBadge
                         category={workTypeToCategory(offer.taskType)}
+                        taskType={offer.taskType}
                         workMode={offer.workMode}
                         compact
                       />
@@ -1050,7 +1104,12 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
           <div className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1">
-                <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+                <TaskTypeBadge
+                  category={task.category}
+                  taskType={task.taskType}
+                  workMode={task.workMode}
+                  compact
+                />
                 <p className="text-xs text-slate-500">
                   {task.workMode === '현장 방문'
                     ? `${task.workRegion ?? '김해'} 현장 · ${task.onsiteLocationDetail ?? '상세 주소 계약 확정 후 공개'}`
@@ -1456,10 +1515,10 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               </p>
               <div className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-1">
                 <p className="font-bold text-[#1F2038]">참여 권장 분야 예시 (가상 분류)</p>
-                <p>· 사무·자료: 데이터 정리·문서 작성·기초 회계 실무 과정</p>
-                <p>· 홍보: 디지털 콘텐츠·홍보 문안 편집 과정</p>
+                <p>· 사무: 자료 정리·데이터 입력·기초 회계 실무 과정</p>
+                <p>· 홍보: 디지털 콘텐츠·홍보 이미지 문안 편집 과정</p>
                 <p>· 온라인 판매: 이커머스 상품 등록·고객응대 실무 과정</p>
-                <p>· 포장·제품 검수: 스마트 물류 완충 포장, 완제품 품질 육안 검수 실무 과정</p>
+                <p>· 포장 (포장·제품 검수): 스마트 물류 완충 포장, 완제품 품질 육안 검수 실무 과정</p>
               </div>
               <p className="text-[11px] text-slate-500">
                 ※ 고용24 연계 인증(가상 데이터). 실제 연동 시 이용 약관·개인정보 제공 동의·기관 협의가 필요합니다.

@@ -121,11 +121,11 @@ export default function App() {
     setManagementStage(4);
     setRevisions(INITIAL_REVISIONS);
     setReviews(INITIAL_TALENT_REVIEWS);
-    setSelectedReputationTalentId('t-n');
+    setSelectedReputationTalentId('t-i');
     setUserMode('company');
     setActiveMenu('matching');
     setDemoNotice(
-      '현장 포장+교차 검수 데모("소량 제품 포장 후 최종 검수 6인시 · 김해 현장")가 자동 입력되었습니다.'
+      '현장 포장+교차 검수 데모("포장 후 최종 검수까지 6인시 · 김해 현장")가 자동 입력되었습니다.'
     );
     window.setTimeout(() => setDemoNotice(null), 5000);
   }, []);
@@ -227,8 +227,8 @@ export default function App() {
 
   const handleSelectProduct = (product: TaskProduct) => {
     const isOnsite = product.workMode === '현장 방문';
-    const isPack = product.category === '포장' || Boolean(product.isPackInspectBundle);
-    const isInspect = product.category === '제품 검수' || Boolean(product.isPackInspectBundle);
+    const isPack = product.taskType === '포장' || Boolean(product.isPackInspectBundle);
+    const isInspect = product.taskType === '제품 검수' || Boolean(product.isPackInspectBundle);
     setTask({
       productId: product.id,
       title: product.title,
@@ -240,8 +240,8 @@ export default function App() {
       requiredHours: product.requiredHours,
       deadlineDate: isOnsite ? addDaysISO(BASE_TODAY_DATE, 1) : DEFAULT_DEMO_TASK.deadlineDate,
       deadlineHour: product.defaultDeadlineHour,
-      workStartHour: 9,
-      workEndHour: 18,
+      workStartHour: 0,
+      workEndHour: 24,
       includeWeekends: product.requiredHours === 1 || isOnsite,
       budgetCap: product.estimatedPay + 20000,
       requiredSkills: [...product.requiredSkills],
