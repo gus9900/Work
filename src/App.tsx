@@ -15,6 +15,7 @@ import {
   TaskCategory,
   TaskProduct,
   TaskRequest,
+  TaskWorkType,
   UserMode,
   VisitRegion,
   WorkMode,
@@ -23,6 +24,7 @@ import {
   addDaysISO,
   BASE_TODAY_DATE,
   DEFAULT_DEMO_TASK,
+  getMetaForTaskType,
   INITIAL_OFFERED_TASKS,
   INITIAL_REVISIONS,
   INITIAL_SUBMISSIONS,
@@ -78,6 +80,10 @@ export default function App() {
   const [companyReviews, setCompanyReviews] = useState<CompanyReview[]>(INITIAL_COMPANY_REVIEWS);
   const [selectedReputationTalentId, setSelectedReputationTalentId] = useState<string>('t-a');
   const [storeFilterCategories, setStoreFilterCategories] = useState<TaskCategory[]>([]);
+  const [regSelection, setRegSelection] = useState<{
+    category: TaskCategory | null;
+    taskType: TaskWorkType | null;
+  }>({ category: null, taskType: null });
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
   const [contractState, setContractState] = useState<ContractState>(() => ({
@@ -98,6 +104,10 @@ export default function App() {
 
   const activateHiddenDemo = useCallback(() => {
     setTask({ ...DEFAULT_DEMO_TASK });
+    setRegSelection({
+      category: DEFAULT_DEMO_TASK.category,
+      taskType: DEFAULT_DEMO_TASK.taskType,
+    });
     setSelectedComboIndex(0);
     setManualReplacements({});
     setContractType('independent');
@@ -115,6 +125,10 @@ export default function App() {
 
   const activatePackInspectDemo = useCallback(() => {
     setTask({ ...PACK_INSPECT_DEMO_TASK });
+    setRegSelection({
+      category: PACK_INSPECT_DEMO_TASK.category,
+      taskType: PACK_INSPECT_DEMO_TASK.taskType,
+    });
     setSelectedComboIndex(0);
     setManualReplacements({});
     setContractType('independent');
@@ -271,6 +285,7 @@ export default function App() {
       defectRecordMethod: isInspect ? '사진 첨부' : undefined,
       isUnreleasedPrototypePhysical: false,
     });
+    setRegSelection({ category: product.category, taskType: product.taskType });
     setSelectedComboIndex(0);
     setManualReplacements({});
     setUserMode('company');
@@ -454,6 +469,40 @@ export default function App() {
       return;
     }
 
+    if (rule.actionType === 'fill_task_type' && rule.fillTaskType) {
+      const nextType = rule.fillTaskType;
+      const meta = getMetaForTaskType(nextType);
+      const isOnsite = meta.workMode === '현장 방문';
+      setTask((prev) => ({
+        ...prev,
+        category: meta.category,
+        taskType: nextType,
+        workMode: meta.workMode,
+        isPackInspectBundle: false,
+        requiredSkills: [...meta.defaultSkills],
+        checklist: meta.defaultChecklist.map((label, idx) => ({
+          id: `chk-voice-${idx}`,
+          label,
+          checked: false,
+        })),
+        workRegion: isOnsite ? (prev.workRegion ?? '김해') : prev.workRegion,
+        onsiteLocationDetail: isOnsite
+          ? (prev.onsiteLocationDetail ?? '김해시 주촌면 작업장 (상세 주소는 계약 확정 후 공개)')
+          : prev.onsiteLocationDetail,
+        workEnvironment: isOnsite
+          ? (prev.workEnvironment ?? '실내 작업장 · 작업대/조명 구비')
+          : prev.workEnvironment,
+        safetyGearProvided: isOnsite ? (prev.safetyGearProvided ?? true) : prev.safetyGearProvided,
+        productHandling: isOnsite ? (prev.productHandling ?? '일반') : prev.productHandling,
+      }));
+      setRegSelection({ category: meta.category, taskType: nextType });
+      setUserMode('company');
+      setActiveMenu('registration');
+      setDemoNotice(`음성 명령 적용: 대분류 [${meta.category}] · 업무 유형 [${nextType}]이 설정되었습니다.`);
+      window.setTimeout(() => setDemoNotice(null), 4000);
+      return;
+    }
+
     if (rule.actionType === 'set_tomorrow_3pm_deadline') {
       const nextDate = addDaysISO(BASE_TODAY_DATE, 1);
       setTask((prev) => ({
@@ -595,6 +644,9 @@ export default function App() {
           {activeMenu === 'registration' && (
             <RegistrationView
               task={task}
+              selectedCategory={regSelection.category}
+              selectedTaskType={regSelection.taskType}
+              onChangeSelection={setRegSelection}
               talents={talents}
               reviews={reviews}
               onChangeTask={handleChangeTask}
@@ -619,7 +671,10 @@ export default function App() {
                 setSelectedReputationTalentId(talentId);
                 setActiveMenu('reputation');
               }}
-              onGoToEdit={() => setActiveMenu('registration')}
+              onGoToEdit={() => {
+                setRegSelection({ category: task.category, taskType: task.taskType });
+                setActiveMenu('registration');
+              }}
               onGoToContract={() => {
                 setManagementStage(3);
                 setActiveMenu('contract');

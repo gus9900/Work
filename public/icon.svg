@@ -1,5 +1,46 @@
-<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="512" height="512" rx="112" fill="#5B49E0"/>
-  <path d="M150 150H234C234 129 251 112 272 112C293 112 310 129 310 150H362V234C383 234 400 251 400 272C400 293 383 310 362 310V362H278C278 341 261 324 240 324C219 324 202 341 202 362H150V150Z" fill="#FFFFFF" fill-opacity="0.96"/>
-  <rect x="272" y="198" width="88" height="88" rx="22" fill="#D9F98F"/>
+<svg width="512" height="512" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="100" height="100" rx="22" fill="#1F2038"/>
+  <!-- Top-Left interlocked puzzle piece (#8B7FFB) -->
+  <path
+    d="M21 31 H48 V41 C52 41 55 44 55 48 C55 52 52 55 48 55 V62 H39 C39 58 36 55 32 55 C28 55 25 58 25 62 H21 V52 C25 52 28 49 28 45 C28 41 25 38 21 38 Z"
+    fill="#8B7FFB"
+    stroke="#1F2038"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+  <!-- Bottom-Left interlocked puzzle piece (#5B49E0) -->
+  <path
+    d="M21 62 H25 C25 58 28 55 32 55 C36 55 39 58 39 62 H48 V70 C44 70 41 73 41 77 C41 81 44 84 48 84 V89 H21 V81 C17 81 14 78 14 74 C14 70 17 67 21 67 Z"
+    fill="#5B49E0"
+    stroke="#1F2038"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+  <!-- Bottom-Right interlocked puzzle piece: 60% #8B7FFB + 40% #F7F7FC -->
+  <path
+    d="M48 62 H56 C56 66 59 69 63 69 C67 69 70 66 70 62 H76 V89 H67 C67 93 64 96 60 96 C56 96 53 93 53 89 H48 V84 C44 84 41 81 41 77 C41 73 44 70 48 70 Z"
+    fill="#F7F7FC"
+  />
+  <path
+    d="M48 62 H56 C56 66 59 69 63 69 C67 69 70 66 70 62 H76 V89 H67 C67 93 64 96 60 96 C56 96 53 93 53 89 H48 V84 C44 84 41 81 41 77 C41 73 44 70 48 70 Z"
+    fill="#8B7FFB"
+    fill-opacity="0.6"
+    stroke="#1F2038"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+  <!-- Top-Right floating puzzle piece (#D9F98F) rotated clockwise -->
+  <g transform="translate(71 29) rotate(28) translate(-71 -29)">
+    <path
+      d="M57 14 H85 V42 H73 C73 46.5 69.8 49.5 66 49.5 C62.2 49.5 59 46.5 59 42 H57 V33 C61 33 64 30 64 26 C64 22 61 19 57 19 Z"
+      fill="#D9F98F"
+      stroke="#1F2038"
+      stroke-width="3.2"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+    />
+  </g>
 </svg>

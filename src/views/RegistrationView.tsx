@@ -25,6 +25,7 @@ import {
   SkillLevelNum,
   Talent,
   TalentReview,
+  TaskCategory,
   TaskRequest,
   TaskWorkType,
   VisitRegion,
@@ -74,6 +75,12 @@ function formatSingleLineDeadlineKR(dateStr: string, hour: number): string {
 
 interface RegistrationViewProps {
   task: TaskRequest;
+  selectedCategory: TaskCategory | null;
+  selectedTaskType: TaskWorkType | null;
+  onChangeSelection: (next: {
+    category: TaskCategory | null;
+    taskType: TaskWorkType | null;
+  }) => void;
   talents: Talent[];
   reviews: TalentReview[];
   onChangeTask: (updated: TaskRequest) => void;
@@ -89,6 +96,9 @@ const STEPS = [
 
 export const RegistrationView: React.FC<RegistrationViewProps> = ({
   task,
+  selectedCategory,
+  selectedTaskType,
+  onChangeSelection,
   talents,
   reviews,
   onChangeTask,
@@ -99,6 +109,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const [hoursInputRaw, setHoursInputRaw] = useState<string>(String(task.requiredHours));
   const [hoursWarning, setHoursWarning] = useState<string | null>(null);
   const [dateQuickMode, setDateQuickMode] = useState<'today' | 'tomorrow' | 'friday' | 'custom'>('today');
+  const [categorySwitchNotice, setCategorySwitchNotice] = useState<boolean>(false);
+  const [lockedTooltipType, setLockedTooltipType] = useState<TaskWorkType | null>(null);
+  const [selectionValidationMsg, setSelectionValidationMsg] = useState<string | null>(null);
 
   const baseGrade = getSecurityGrade(task.dataType);
   const grade = task.isUnreleasedPrototypePhysical ? '제외' : baseGrade;
@@ -217,33 +230,60 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
       | 'confidential'
   ) => {
     setHoursWarning(null);
+    setCategorySwitchNotice(false);
+    setLockedTooltipType(null);
+    setSelectionValidationMsg(null);
     if (type === 'default') {
       onChangeTask({ ...DEFAULT_DEMO_TASK });
+      onChangeSelection({
+        category: DEFAULT_DEMO_TASK.category,
+        taskType: DEFAULT_DEMO_TASK.taskType,
+      });
       setHoursInputRaw(String(DEFAULT_DEMO_TASK.requiredHours));
       setDateQuickMode('today');
       setStep(1);
     } else if (type === 'small1h') {
       onChangeTask({ ...SMALL_1H_DEMO_TASK });
+      onChangeSelection({
+        category: SMALL_1H_DEMO_TASK.category,
+        taskType: SMALL_1H_DEMO_TASK.taskType,
+      });
       setHoursInputRaw(String(SMALL_1H_DEMO_TASK.requiredHours));
       setDateQuickMode('today');
       setStep(2);
     } else if (type === 'packinspect') {
       onChangeTask({ ...PACK_INSPECT_DEMO_TASK });
+      onChangeSelection({
+        category: PACK_INSPECT_DEMO_TASK.category,
+        taskType: PACK_INSPECT_DEMO_TASK.taskType,
+      });
       setHoursInputRaw(String(PACK_INSPECT_DEMO_TASK.requiredHours));
       setDateQuickMode('tomorrow');
       setStep(1);
     } else if (type === 'night24h') {
       onChangeTask({ ...NIGHT_24H_DEMO_TASK });
+      onChangeSelection({
+        category: NIGHT_24H_DEMO_TASK.category,
+        taskType: NIGHT_24H_DEMO_TASK.taskType,
+      });
       setHoursInputRaw(String(NIGHT_24H_DEMO_TASK.requiredHours));
       setDateQuickMode('tomorrow');
       setStep(2);
     } else if (type === 'multiday') {
       onChangeTask({ ...MULTI_DAY_DEMO_TASK });
+      onChangeSelection({
+        category: MULTI_DAY_DEMO_TASK.category,
+        taskType: MULTI_DAY_DEMO_TASK.taskType,
+      });
       setHoursInputRaw(String(MULTI_DAY_DEMO_TASK.requiredHours));
       setDateQuickMode('custom');
       setStep(2);
     } else if (type === 'impossible') {
       onChangeTask({ ...IMPOSSIBLE_DEADLINE_TASK });
+      onChangeSelection({
+        category: IMPOSSIBLE_DEADLINE_TASK.category,
+        taskType: IMPOSSIBLE_DEADLINE_TASK.taskType,
+      });
       setHoursInputRaw(String(IMPOSSIBLE_DEADLINE_TASK.requiredHours));
       setDateQuickMode('today');
       setStep(2);
@@ -252,6 +292,10 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
         ...DEFAULT_DEMO_TASK,
         title: '핵심 공정 CAD 설계도면 치수 정리 · 기밀',
         dataType: 'confidential',
+      });
+      onChangeSelection({
+        category: DEFAULT_DEMO_TASK.category,
+        taskType: DEFAULT_DEMO_TASK.taskType,
       });
       setHoursInputRaw(String(DEFAULT_DEMO_TASK.requiredHours));
       setStep(3);
@@ -300,6 +344,87 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
       defectRecordMethod:
         nextType === '제품 검수' ? (task.defectRecordMethod ?? '사진 첨부') : task.defectRecordMethod,
     });
+  };
+
+  const handleSelectCategory = (cat: TaskCategory) => {
+    const tax = getTaxonomyForCategory(cat);
+    setLockedTooltipType(null);
+    setSelectionValidationMsg(null);
+
+    if (tax.subTypes.length === 1) {
+      const onlyType = tax.subTypes[0];
+      setCategorySwitchNotice(false);
+      onChangeSelection({ category: cat, taskType: onlyType });
+      handleTaskTypeChange(onlyType);
+      return;
+    }
+
+    // Multiple sub-types (사무, 포장): keep existing only if it belongs to this new category
+    if (selectedTaskType !== null && tax.subTypes.includes(selectedTaskType)) {
+      setCategorySwitchNotice(false);
+      onChangeSelection({ category: cat, taskType: selectedTaskType });
+      return;
+    }
+
+    const hadIncompatibleSelection = selectedTaskType !== null;
+    setCategorySwitchNotice(hadIncompatibleSelection);
+    onChangeSelection({ category: cat, taskType: null });
+    onChangeTask({
+      ...task,
+      category: cat,
+      workMode: tax.defaultWorkMode,
+      isPackInspectBundle: false,
+      requiredSkills: [...tax.defaultSkills],
+      checklist: tax.defaultChecklist.map((label, idx) => ({
+        id: `chk-cat-${idx}`,
+        label,
+        checked: false,
+      })),
+    });
+  };
+
+  const handleSelectTaskType = (nextType: TaskWorkType, overrideTitle?: string) => {
+    const allowed =
+      selectedCategory === null || getCategoryForTaskType(nextType) === selectedCategory;
+    if (!allowed) {
+      setLockedTooltipType(nextType);
+      return;
+    }
+    const meta = getMetaForTaskType(nextType);
+    setCategorySwitchNotice(false);
+    setLockedTooltipType(null);
+    setSelectionValidationMsg(null);
+    onChangeSelection({ category: meta.category, taskType: nextType });
+    handleTaskTypeChange(nextType, overrideTitle);
+  };
+
+  const handleSelectExampleChip = (ex: (typeof TASK_TITLE_EXAMPLES)[number]) => {
+    setCategorySwitchNotice(false);
+    setLockedTooltipType(null);
+    setSelectionValidationMsg(null);
+    onChangeSelection({ category: ex.category, taskType: ex.taskType });
+    handleTaskTypeChange(ex.taskType, ex.title);
+  };
+
+  const handleResetCategorySelection = () => {
+    setCategorySwitchNotice(false);
+    setLockedTooltipType(null);
+    setSelectionValidationMsg(null);
+    onChangeSelection({ category: null, taskType: null });
+  };
+
+  const handleStepChange = (targetStep: number) => {
+    if (targetStep > 1 && (selectedCategory === null || selectedTaskType === null)) {
+      setSelectionValidationMsg(
+        categorySwitchNotice
+          ? '스토어 대분류가 바뀌어 업무 유형을 다시 선택해 주세요.'
+          : '스토어 대분류와 업무 유형을 먼저 선택해 주세요.'
+      );
+      setStep(1);
+      return;
+    }
+    setSelectionValidationMsg(null);
+    setStep(targetStep);
   };
 
   const canProceedConditional =
@@ -382,7 +507,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               <button
                 key={s.num}
                 type="button"
-                onClick={() => setStep(s.num)}
+                onClick={() => handleStepChange(s.num)}
                 className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-colors ${
                   active
                     ? 'border-[#5B49E0] bg-[#F7F7FC]'
@@ -418,14 +543,24 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-bold text-[#1F2038]">1단계. 업무 범위 및 분량 입력</h3>
               <div className="flex items-center gap-1.5 flex-wrap">
-                <TaskTypeBadge
-                  category={task.category}
-                  taskType={task.taskType}
-                  workMode={task.workMode}
-                  compact
-                />
-                {task.isPackInspectBundle && (
-                  <TaskTypeBadge category="포장" taskType="제품 검수" compact />
+                {selectedCategory && selectedTaskType ? (
+                  <>
+                    <TaskTypeBadge
+                      category={selectedCategory}
+                      taskType={selectedTaskType}
+                      workMode={task.workMode}
+                      compact
+                    />
+                    {task.isPackInspectBundle && (
+                      <TaskTypeBadge category="포장" taskType="제품 검수" compact />
+                    )}
+                  </>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                    {selectedCategory
+                      ? `${selectedCategory} · 업무 유형 선택 대기`
+                      : '스토어 대분류·업무 유형 선택 전'}
+                  </span>
                 )}
               </div>
             </div>
@@ -445,7 +580,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   <button
                     key={ex.label}
                     type="button"
-                    onClick={() => handleTaskTypeChange(ex.taskType, ex.title)}
+                    onClick={() => handleSelectExampleChip(ex)}
                     className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-medium text-slate-600 transition-colors whitespace-nowrap"
                   >
                     {ex.label}
@@ -454,23 +589,29 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               </div>
             </div>
 
-            {/* ② 스토어 대분류 (4종 단일 선택 버튼) */}
+            {/* ② 스토어 대분류 (4개, 단일 선택, 괄호 없이 표기) */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-600">스토어 대분류</label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-600">스토어 대분류</label>
+                {selectedCategory !== null && (
+                  <button
+                    type="button"
+                    onClick={handleResetCategorySelection}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-[#5B49E0] underline whitespace-nowrap"
+                  >
+                    선택 초기화
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {TASK_CATEGORIES.map((cat) => {
-                  const active = task.category === cat;
+                  const active = selectedCategory === cat;
                   return (
                     <button
                       key={cat}
                       type="button"
-                      onClick={() => {
-                        const tax = getTaxonomyForCategory(cat);
-                        const nextType = tax.subTypes.includes(task.taskType)
-                          ? task.taskType
-                          : tax.subTypes[0];
-                        handleTaskTypeChange(nextType);
-                      }}
+                      aria-pressed={active}
+                      onClick={() => handleSelectCategory(cat)}
                       className={`px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-[#1F2038] border-[#1F2038] text-[#D9F98F]'
@@ -484,36 +625,102 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               </div>
             </div>
 
-            {/* ③ 업무 유형 (6종 단일 선택 버튼) */}
+            {/* ③ 업무 유형 (6개, 대분류 종속 잠금 + 단일 유형 자동 선택 + 툴팁 안내) */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="block text-xs font-semibold text-slate-600">업무 유형</label>
                 <span className="text-[11px] text-slate-500">
-                  업무 유형 선택 시 해당 스토어 대분류와 기본 수행 방식이 자동 연동됩니다
+                  {selectedCategory === null
+                    ? '유형을 먼저 고르면 해당 스토어 대분류가 자동 선택됩니다'
+                    : getTaxonomyForCategory(selectedCategory).subTypes.length === 1
+                      ? `${selectedCategory} 대분류는 단일 유형이 자동 선택됩니다`
+                      : `${selectedCategory} 대분류에서 세부 업무 유형을 선택해 주세요`}
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+
+              {categorySwitchNotice && (
+                <div
+                  role="status"
+                  className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-900 flex items-center gap-2"
+                >
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>스토어 대분류가 바뀌어 업무 유형을 다시 선택해 주세요</span>
+                </div>
+              )}
+
+              <div
+                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
+                onMouseLeave={() => setLockedTooltipType(null)}
+              >
                 {TASK_WORK_TYPES.map((t) => {
-                  const active = task.taskType === t;
-                  const belongsToCat = getCategoryForTaskType(t) === task.category;
+                  const active = selectedTaskType === t;
+                  const belongsToCat =
+                    selectedCategory === null || getCategoryForTaskType(t) === selectedCategory;
+                  const isLocked = !belongsToCat;
+                  const showTooltip = isLocked && lockedTooltipType === t;
                   return (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => handleTaskTypeChange(t)}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-[#5B49E0] border-[#5B49E0] text-white'
-                          : belongsToCat
-                            ? 'bg-indigo-50/70 border-[#8B7FFB]/50 text-[#1F2038] hover:border-[#5B49E0]'
-                            : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
-                      }`}
-                    >
-                      {t}
-                    </button>
+                    <div key={t} className="relative">
+                      <button
+                        type="button"
+                        aria-disabled={isLocked}
+                        aria-pressed={active}
+                        title={
+                          isLocked
+                            ? '다른 업무 유형을 선택하려면 스토어 대분류를 먼저 바꿔 주세요'
+                            : undefined
+                        }
+                        onMouseEnter={() => {
+                          if (isLocked) setLockedTooltipType(t);
+                          else setLockedTooltipType(null);
+                        }}
+                        onFocus={() => {
+                          if (isLocked) setLockedTooltipType(t);
+                        }}
+                        onBlur={() => {
+                          if (lockedTooltipType === t) setLockedTooltipType(null);
+                        }}
+                        onClick={() => {
+                          if (isLocked) {
+                            setLockedTooltipType(t);
+                            return;
+                          }
+                          handleSelectTaskType(t);
+                        }}
+                        className={`w-full px-3 py-2.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#5B49E0] border-[#5B49E0] text-white'
+                            : isLocked
+                              ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-45 cursor-not-allowed'
+                              : selectedCategory !== null
+                                ? 'bg-indigo-50/70 border-[#8B7FFB]/60 text-[#1F2038] hover:border-[#5B49E0]'
+                                : 'bg-[#F7F7FC] border-slate-200 text-[#1F2038] hover:border-[#5B49E0]'
+                        }`}
+                      >
+                        {t}
+                      </button>
+
+                      {showTooltip && (
+                        <div
+                          role="tooltip"
+                          className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-30 w-56 px-3 py-2 rounded-xl bg-[#1F2038] text-[#F7F7FC] text-[11px] font-medium leading-snug shadow-lg pointer-events-none text-center"
+                        >
+                          다른 업무 유형을 선택하려면 스토어 대분류를 먼저 바꿔 주세요
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
+
+              {lockedTooltipType && (
+                <p className="text-[11px] font-medium text-slate-500">
+                  다른 업무 유형을 선택하려면 스토어 대분류를 먼저 바꿔 주세요
+                </p>
+              )}
+
+              {selectionValidationMsg && (
+                <p className="text-xs font-bold text-red-600">{selectionValidationMsg}</p>
+              )}
             </div>
 
             {/* ④ 업무 범위 · 분량 · 필요 인시 · 예산 상한 */}
@@ -1673,7 +1880,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             <button
               type="button"
               disabled={Boolean(hoursWarning)}
-              onClick={() => setStep((s) => Math.min(4, s + 1))}
+              onClick={() => handleStepChange(Math.min(4, step + 1))}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] disabled:bg-slate-300 text-white text-sm font-semibold transition-colors whitespace-nowrap"
             >
               <span>다음 단계</span>

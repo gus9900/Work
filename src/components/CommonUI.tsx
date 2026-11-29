@@ -88,7 +88,7 @@ export const IljogakLogo: React.FC<{ dark?: boolean }> = ({ dark = true }) => (
       {/* Top-Right floating puzzle piece (#D9F98F) rotated clockwise */}
       <g transform="translate(71 29) rotate(28) translate(-71 -29)">
         <path
-          d="M57 14 H85 V42 H68 C68 46 65 49 61 49 C57 49 54 46 54 42 H57 V33 C61 33 64 30 64 26 C64 22 61 19 57 19 Z"
+          d="M57 14 H85 V42 H73 C73 46.5 69.8 49.5 66 49.5 C62.2 49.5 59 46.5 59 42 H57 V33 C61 33 64 30 64 26 C64 22 61 19 57 19 Z"
           fill="#D9F98F"
           stroke="#1F2038"
           strokeWidth="3.2"

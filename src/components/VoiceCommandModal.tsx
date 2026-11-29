@@ -217,6 +217,8 @@ export const VoiceCommandModal: React.FC<VoiceCommandModalProps> = ({
                   '포장 업무 보여줘',
                   '제품 검수 업무 보여줘',
                   '업무 등록',
+                  '제품 검수 등록해줘',
+                  '자료 정리 등록해줘',
                   '매칭 결과 보여줘',
                   '인재 평판',
                   '내일 오후 3시 마감으로 바꿔줘',

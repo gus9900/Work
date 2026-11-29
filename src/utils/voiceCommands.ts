@@ -1,13 +1,14 @@
-import { MenuId, TaskCategory, UserMode } from '../types/iljogak';
+import { MenuId, TaskCategory, TaskWorkType, UserMode } from '../types/iljogak';
 
 export interface VoiceCommandRule {
   id: string;
   phrases: string[];
   understoodLabel: string;
   requiredMode?: UserMode;
-  actionType: 'navigate' | 'open_menu' | 'set_tomorrow_3pm_deadline';
+  actionType: 'navigate' | 'open_menu' | 'set_tomorrow_3pm_deadline' | 'fill_task_type';
   targetMenu?: MenuId;
   filterCategory?: TaskCategory;
+  fillTaskType?: TaskWorkType;
 }
 
 // JSON 상수로 분리된 음성 명령 키워드 사전 (화면 이동 및 입력 보조 전용 · 결제/계약/서명/삭제 미지원)
@@ -24,6 +25,60 @@ export const VOICE_COMMAND_DICTIONARY: VoiceCommandRule[] = [
     phrases: ['메뉴 열어줘', '메뉴 열어', '메뉴 보기', '전체 메뉴'],
     understoodLabel: '내비게이션 메뉴 패널 열기',
     actionType: 'open_menu',
+  },
+  {
+    id: 'vc-fill-reg-inspect',
+    phrases: ['제품 검수 업무 등록해줘', '제품 검수 등록해줘', '제품 검수 등록', '검수 업무 등록'],
+    understoodLabel: '업무 등록 · 대분류 포장 · 유형 제품 검수 자동 입력',
+    requiredMode: 'company',
+    actionType: 'fill_task_type',
+    targetMenu: 'registration',
+    fillTaskType: '제품 검수',
+  },
+  {
+    id: 'vc-fill-reg-pack',
+    phrases: ['포장 업무 등록해줘', '포장 등록해줘', '포장 업무 등록', '포장 등록'],
+    understoodLabel: '업무 등록 · 대분류 포장 · 유형 포장 자동 입력',
+    requiredMode: 'company',
+    actionType: 'fill_task_type',
+    targetMenu: 'registration',
+    fillTaskType: '포장',
+  },
+  {
+    id: 'vc-fill-reg-doc',
+    phrases: ['자료 정리 등록해줘', '자료 정리 업무 등록', '자료 정리 등록'],
+    understoodLabel: '업무 등록 · 대분류 사무 · 유형 자료 정리 자동 입력',
+    requiredMode: 'company',
+    actionType: 'fill_task_type',
+    targetMenu: 'registration',
+    fillTaskType: '자료 정리',
+  },
+  {
+    id: 'vc-fill-reg-data',
+    phrases: ['데이터 입력 등록해줘', '데이터 입력 업무 등록', '데이터 입력 등록'],
+    understoodLabel: '업무 등록 · 대분류 사무 · 유형 데이터 입력 자동 입력',
+    requiredMode: 'company',
+    actionType: 'fill_task_type',
+    targetMenu: 'registration',
+    fillTaskType: '데이터 입력',
+  },
+  {
+    id: 'vc-fill-reg-promo',
+    phrases: ['홍보 이미지 등록해줘', '홍보 이미지 업무 등록', '홍보 이미지 등록'],
+    understoodLabel: '업무 등록 · 대분류 홍보 · 유형 홍보 이미지 자동 입력',
+    requiredMode: 'company',
+    actionType: 'fill_task_type',
+    targetMenu: 'registration',
+    fillTaskType: '홍보 이미지',
+  },
+  {
+    id: 'vc-fill-reg-mall',
+    phrases: ['상품 등록 업무 등록해줘', '상품 등록 업무 등록'],
+    understoodLabel: '업무 등록 · 대분류 온라인 판매 · 유형 상품 등록 자동 입력',
+    requiredMode: 'company',
+    actionType: 'fill_task_type',
+    targetMenu: 'registration',
+    fillTaskType: '상품 등록',
   },
   {
     id: 'vc-store-pack',
