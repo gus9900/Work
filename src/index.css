@@ -9,10 +9,13 @@
     --brand-lime: #D9F98F;
   }
 
-  html {
+  html,
+  body {
     font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     background-color: #F7F7FC;
     color: #1F2038;
+    word-break: keep-all;
+    overflow-wrap: normal;
   }
 
   .tabular-nums {

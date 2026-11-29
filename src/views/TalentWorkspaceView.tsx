@@ -323,7 +323,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
     <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div>
         <h2 className="text-lg sm:text-xl font-bold text-[#1F2038]">
-          개인용 워크스페이스 · {activeTalent.alias} ({activeTalent.region})
+          개인용 워크스페이스 · {activeTalent.alias} · {activeTalent.region}
         </h2>
         <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
           고용24 교육 이수 인증 기반 참여 · 별도 직무 테스트 없이 직무별 역량 레벨(Lv.1~5)을 적용합니다.
@@ -340,7 +340,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               : 'text-slate-600 hover:text-[#1F2038]'
           }`}
         >
-          인증 인재 (인재 A · Lv.3~4)
+          인증 인재 · 인재 A
         </button>
         <button
           type="button"
@@ -354,7 +354,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               : 'text-slate-600 hover:text-[#1F2038]'
           }`}
         >
-          신규 인재 (인증 전 · Lv.1)
+          신규 인재 · 인증 전
         </button>
       </div>
     </div>
@@ -394,7 +394,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] text-white text-xs sm:text-sm font-semibold"
                 >
                   <Inbox className="w-4 h-4" />
-                  <span>제안 받은 업무 ({pendingOffersCount}건)</span>
+                  <span className="whitespace-nowrap">제안 받은 업무 · {pendingOffersCount}건</span>
                 </button>
                 <button
                   type="button"
@@ -530,7 +530,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                     onClick={() => setNewApplicantLinked(false)}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 whitespace-nowrap"
                   >
-                    <span>연동 전(인증 미완료) 상태로 되돌리기</span>
+                    <span>연동 전 상태로 되돌리기</span>
                   </button>
                 )}
                 <button
@@ -665,7 +665,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               </div>
 
               <div className="p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-2.5">
-                <p className="font-bold text-[#1F2038]">현장 방문 가능 지역 (포장·제품 검수)</p>
+                <p className="font-bold text-[#1F2038]">현장 방문 가능 지역 · 포장·제품 검수</p>
                 <div className="flex flex-wrap gap-2">
                   {VISIT_REGION_OPTIONS.map((reg) => {
                     const active = activeTalent.visitRegions.includes(reg);
@@ -793,35 +793,35 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                 <button
                   type="button"
                   onClick={() => applyWeeklyBatchPreset('morning')}
-                  className="px-3 py-1.5 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038]"
+                  className="px-3 py-1.5 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038] whitespace-nowrap"
                 >
-                  평일 오전 일괄(09–13시)
+                  평일 오전 일괄 · 09–13시
                 </button>
                 <button
                   type="button"
                   onClick={() => applyWeeklyBatchPreset('afternoon')}
-                  className="px-3 py-1.5 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038]"
+                  className="px-3 py-1.5 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038] whitespace-nowrap"
                 >
-                  평일 오후 일괄(13–18시)
+                  평일 오후 일괄 · 13–18시
                 </button>
                 <button
                   type="button"
                   onClick={() => applyWeeklyBatchPreset('night')}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-xs font-semibold text-[#4B3AD0]"
+                  className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-xs font-semibold text-[#4B3AD0] whitespace-nowrap"
                 >
-                  야간·새벽 일괄(22–06시)
+                  야간·새벽 일괄 · 22–06시
                 </button>
                 <button
                   type="button"
                   onClick={() => applyWeeklyBatchPreset('full24')}
-                  className="px-3 py-1.5 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038]"
+                  className="px-3 py-1.5 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038] whitespace-nowrap"
                 >
                   평일 24시간 전체
                 </button>
                 <button
                   type="button"
                   onClick={() => applyWeeklyBatchPreset('clear')}
-                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600"
+                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap"
                 >
                   평일 선택 비우기
                 </button>
@@ -833,9 +833,9 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               <div className="inline-flex p-1 bg-[#F7F7FC] border border-slate-200 rounded-xl self-start">
                 {(
                   [
-                    { id: 'all' as const, label: '전체 24시간 (00–24시)' },
-                    { id: 'day' as const, label: '주간 (09–21시)' },
-                    { id: 'night' as const, label: '야간·새벽 (22–06시)' },
+                    { id: 'all' as const, label: '전체 24시간' },
+                    { id: 'day' as const, label: '주간 09–21시' },
+                    { id: 'night' as const, label: '야간·새벽 22–06시' },
                   ] as const
                 ).map((rng) => (
                   <button
@@ -854,15 +854,15 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-4 text-xs">
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span className="w-3.5 h-3.5 rounded bg-[#5B49E0]" />
-                  <span>가능 시간 (수정 가능)</span>
+                  <span>가능 시간 · 수정 가능</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span className="w-3.5 h-3.5 rounded bg-[#1F2038]" />
-                  <span>이미 배정된 업무 (수정 불가)</span>
+                  <span>이미 배정된 업무 · 수정 불가</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span className="w-3.5 h-3.5 rounded bg-[#F7F7FC] border border-slate-300" />
                   <span>불가</span>
                 </span>
@@ -931,7 +931,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
           <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h4 className="text-sm font-bold text-[#1F2038]">특정 날짜 예외 설정 (단발 변경)</h4>
+                <h4 className="text-sm font-bold text-[#1F2038]">특정 날짜 예외 설정</h4>
                 <p className="text-xs text-slate-500 mt-0.5">
                   특정 날짜만 주간 반복 일정과 다르게 시간을 열거나 닫을 수 있습니다.
                 </p>
@@ -1046,7 +1046,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                           </button>
                         </div>
                         <SignaturePad
-                          signerLabel={`${activeTalent.alias} (수락 서명)`}
+                          signerLabel={`${activeTalent.alias} · 수락 서명`}
                           onComplete={(dataUrl) => {
                             onRespondOffer(offer.id, '수락', dataUrl);
                             setSigningOfferId(null);
@@ -1132,11 +1132,11 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                       : 'bg-[#1F2038] text-[#D9F98F]'
                   }`}
                 >
-                  {onsiteCheckedIn ? '현장 체크인 완료 (클릭 시 해제)' : '현장 도착 체크인 (시뮬레이션)'}
+                  {onsiteCheckedIn ? '현장 체크인 완료 · 클릭 시 해제' : '현장 도착 체크인'}
                 </button>
-                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-[#F7F7FC] hover:border-[#5B49E0] cursor-pointer font-semibold text-[#1F2038]">
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-[#F7F7FC] hover:border-[#5B49E0] cursor-pointer font-semibold text-[#1F2038] whitespace-nowrap">
                   <Upload className="w-3.5 h-3.5 text-[#5B49E0]" />
-                  <span>{talentProofFileName ? `기록됨: ${talentProofFileName}` : '작업 증빙 파일 선택(가상)'}</span>
+                  <span>{talentProofFileName ? `기록됨: ${talentProofFileName}` : '작업 증빙 파일 선택'}</span>
                   <input
                     type="file"
                     className="sr-only"
@@ -1163,9 +1163,9 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setInterimSubmitted(true)}
-                  className="px-4 py-2 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] text-white text-xs font-semibold whitespace-nowrap"
                 >
-                  중간 산출물 제출하기 (시뮬레이션)
+                  중간 산출물 제출하기
                 </button>
               )}
             </div>
@@ -1176,10 +1176,10 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
       {/* 7. 내 수행 이력 (talent_history) */}
       {activeTab === 'talent_history' && (
         <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-[#1F2038]">내 수행 이력 (가상 데이터)</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-[#1F2038] whitespace-nowrap">내 수행 이력</h3>
             {profileMode === 'existing' && (
-              <span className="text-xs font-semibold text-[#5B49E0] tabular-nums">
+              <span className="text-xs font-semibold text-[#5B49E0] tabular-nums whitespace-nowrap">
                 완료 {currentTalent.completedCount}건 · 납기 준수 {currentTalent.onTimeRate}%
               </span>
             )}
@@ -1190,7 +1190,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-slate-200 text-slate-500 whitespace-nowrap">
                     <th className="pb-2.5 font-semibold">일자</th>
                     <th className="pb-2.5 font-semibold">업무 유형</th>
                     <th className="pb-2.5 font-semibold">수행 업무</th>
@@ -1259,17 +1259,17 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                 {mySummary.prosChips.map((p) => (
                   <span
                     key={p.label}
-                    className="px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold"
+                    className="px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold whitespace-nowrap"
                   >
-                    장점: {p.label} ({p.count}건)
+                    장점 · {p.label} · {p.count}건
                   </span>
                 ))}
                 {mySummary.consChips.map((c) => (
                   <span
                     key={c.label}
-                    className="px-3 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold"
+                    className="px-3 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap"
                   >
-                    주의: {c.label} ({c.count}건)
+                    주의 · {c.label} · {c.count}건
                   </span>
                 ))}
               </div>
@@ -1320,9 +1320,9 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                               setReplyOpenId(replyOpenId === rev.id ? null : rev.id);
                               setReplyDraft('');
                             }}
-                            className="font-semibold text-[#5B49E0] hover:underline"
+                            className="font-semibold text-[#5B49E0] hover:underline whitespace-nowrap"
                           >
-                            답글 작성 (1회)
+                            답글 작성
                           </button>
                         )}
                         {rev.reportedByTalent ? (

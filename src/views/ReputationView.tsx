@@ -357,7 +357,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span>기업 평판 보기 (양방향)</span>
+            <span>기업 평판 보기</span>
           </button>
         </div>
       </div>
@@ -448,15 +448,15 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                   >
                     {t.alias}
                     {t.id === 't-h'
-                      ? ' (포장↑)'
+                      ? ' · 포장↑'
                       : t.id === 't-i'
-                        ? ' (검수↑)'
+                        ? ' · 검수↑'
                         : t.id === 't-d'
-                          ? ' (포장·검수)'
+                          ? ' · 포장·검수'
                           : t.isNewNoReviews
-                            ? ' (신규)'
+                            ? ' · 신규'
                             : !t.work24Certified
-                              ? ' (미인증)'
+                              ? ' · 미인증'
                               : ''}
                   </button>
                 );
@@ -474,7 +474,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             >
               {talents.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.alias} ({t.region} · {t.workModes.join('/')})
+                  {t.alias} · {t.region} · {t.workModes.join('/')}
                   {t.isNewNoReviews ? ' · 신규' : ''}
                 </option>
               ))}
@@ -518,20 +518,20 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
 
             <div className="lg:col-span-6 grid grid-cols-3 gap-4 tabular-nums lg:border-l lg:border-slate-100 lg:pl-6">
               <div>
-                <p className="text-xs text-slate-500">완료 건수</p>
-                <p className="text-2xl font-bold text-[#1F2038] mt-1">
+                <p className="text-xs text-slate-500 whitespace-nowrap">완료 건수</p>
+                <p className="text-2xl font-bold text-[#1F2038] mt-1 whitespace-nowrap">
                   {selectedTalent.completedCount}건
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">납기 준수율</p>
-                <p className="text-2xl font-bold text-[#5B49E0] mt-1">
+                <p className="text-xs text-slate-500 whitespace-nowrap">납기 준수율</p>
+                <p className="text-2xl font-bold text-[#5B49E0] mt-1 whitespace-nowrap">
                   {selectedTalent.completedCount > 0 ? `${selectedTalent.onTimeRate}%` : '-'}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">기업 재의뢰율</p>
-                <p className="text-2xl font-bold text-[#1F2038] mt-1">
+                <p className="text-xs text-slate-500 whitespace-nowrap">기업 재의뢰율</p>
+                <p className="text-2xl font-bold text-[#1F2038] mt-1 whitespace-nowrap">
                   {selectedTalent.completedCount > 0 ? `${selectedTalent.rehireRate}%` : '-'}
                 </p>
               </div>
@@ -689,9 +689,9 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                               : 'border-slate-200 bg-white'
                           }`}
                         >
-                          <p className="text-xs font-semibold text-slate-600">
+                          <p className="text-xs font-semibold text-slate-600 whitespace-nowrap">
                             {tb.taskType}
-                            {isCurrentType ? ' (현재)' : ''}
+                            {isCurrentType ? ' · 현재' : ''}
                           </p>
                           {tb.count === 0 ? (
                             <p className="text-sm text-slate-400 font-medium pt-1">평가 없음</p>
@@ -1086,7 +1086,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                             }}
                             className="font-semibold text-[#5B49E0] hover:underline"
                           >
-                            인재 답글 달기 (1회)
+                            인재 답글 달기
                           </button>
                         )}
                         {!isModeratedHidden && (
@@ -1390,7 +1390,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                       onChange={(e) => setDemoRepeatedSpam(e.target.checked)}
                       className="rounded accent-[#5B49E0]"
                     />
-                    <span>동일 작성자 반복 저평점(스팸)</span>
+                    <span>동일 작성자 반복 저평점 · 스팸</span>
                   </label>
                 </div>
               </div>

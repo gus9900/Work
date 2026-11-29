@@ -513,14 +513,14 @@ export function runRuleBasedMatching(
       combinations.push(
         buildCombination(
           `combo-1h-${i}`,
-          i === 0 ? '단독 추천 1 (최적)' : `단독 후보 ${i + 1}`,
+          i === 0 ? '단독 추천 1 · 최적' : `단독 후보 ${i + 1}`,
           [soloCandidates[i]],
           task
         )
       );
     }
     if (combinations.length === 0) {
-      combinations.push(buildCombination('combo-empty', '가용 인력 없음 (시간 부족)', [], task));
+      combinations.push(buildCombination('combo-empty', '가용 인력 없음 · 시간 부족', [], task));
     }
   } else {
     const sortedChrono = [...eligibleSlots].sort((a, b) => {
@@ -578,7 +578,7 @@ export function runRuleBasedMatching(
       bestSoloResult.slots.length === 1
     ) {
       candidateCombos.push(
-        buildCombination('combo-solo-first', '단독 수행 추천 (우선)', bestSoloResult.slots, task)
+        buildCombination('combo-solo-first', '단독 수행 추천 · 우선', bestSoloResult.slots, task)
       );
     }
 
@@ -619,10 +619,10 @@ export function runRuleBasedMatching(
             label:
               combinations.length === 0
                 ? c.members.length === 1
-                  ? '단독 추천 1 (최적)'
+                  ? '단독 추천 1 · 최적'
                   : task.isPackInspectBundle
-                    ? '교차 검수 조합 1 (최적)'
-                    : '추천 조합 1 (최적)'
+                    ? '교차 검수 조합 1 · 최적'
+                    : '추천 조합 1 · 최적'
                 : `추천 조합 ${combinations.length + 1}`,
           });
         }
@@ -643,7 +643,7 @@ export function runRuleBasedMatching(
           total += take;
         }
       }
-      combinations.push(buildCombination('combo-partial', '가용 시간 최대 조합 (시간 부족)', partial, task));
+      combinations.push(buildCombination('combo-partial', '가용 시간 최대 조합 · 시간 부족', partial, task));
     }
   }
 
@@ -760,3 +760,198 @@ export function findReplacementCandidates(
     return false;
   });
 }
+
+export type TimelineCellState = 'both' | 'talentOnly' | 'companyOnly' | 'neither';
+
+export interface TimelineCell {
+  date: string;
+  hour: number;
+  state: TimelineCellState;
+  assignedMember: AssignedMember | null;
+  companyRequested: boolean;
+  talentAvailable: boolean;
+}
+
+export interface TimelineMatrix {
+  dates: string[];
+  hours: number[];
+  isOvernight: boolean;
+  cells: Record<string, Record<number, TimelineCell>>; // [date][hour]
+}
+
+export function getTimelineDisplayDates(
+  task: TaskRequest,
+  weekOffset = 0
+): { dates: string[]; totalDaysSpan: number; hasMoreWeeks: boolean } {
+  const startDate = BASE_TODAY_DATE;
+  // 전체 기간 계산 (최소 5일 창, 주말 포함 또는 5일 초과 시 7일 그리드)
+  const dtStart = new Date(`${startDate}T00:00:00Z`);
+  const dtEnd = new Date(`${task.deadlineDate}T00:00:00Z`);
+  const diffDays = Math.max(0, Math.round((dtEnd.getTime() - dtStart.getTime()) / 86400000));
+  const totalDaysSpan = Math.max(5, diffDays + 1);
+  const windowSize = task.includeWeekends || totalDaysSpan > 5 ? 7 : 5;
+  const maxWeekOffset = Math.max(0, Math.ceil(totalDaysSpan / windowSize) - 1);
+  const clampedOffset = Math.min(Math.max(0, weekOffset), maxWeekOffset);
+  const baseIdx = clampedOffset * windowSize;
+
+  const dates: string[] = [];
+  for (let i = 0; i < windowSize; i++) {
+    dates.push(addDaysISO(startDate, baseIdx + i));
+  }
+  return {
+    dates,
+    totalDaysSpan,
+    hasMoreWeeks: totalDaysSpan > windowSize,
+  };
+}
+
+export function getTimelineDisplayHours(
+  task: TaskRequest,
+  focusTalent: Talent | null,
+  activeMembers: AssignedMember[],
+  dates: string[],
+  showFull24h: boolean,
+  teamTalents: Talent[] = []
+): { hours: number[]; isOvernight: boolean } {
+  const isOvernight = task.workStartHour > task.workEndHour;
+  const fullOrder: number[] = isOvernight
+    ? [
+        ...Array.from({ length: 24 - task.workStartHour }, (_, i) => task.workStartHour + i),
+        ...Array.from({ length: task.workStartHour }, (_, i) => i),
+      ]
+    : Array.from({ length: 24 }, (_, i) => i);
+
+  if (showFull24h) {
+    return { hours: fullOrder, isOvernight };
+  }
+
+  const is24hFullWindow = task.workStartHour === 0 && task.workEndHour === 24;
+  const relevantIndices: number[] = [];
+  fullOrder.forEach((h, idx) => {
+    const req = !is24hFullWindow && isHourInWorkWindow(h, task.workStartHour, task.workEndHour);
+    const assigned = activeMembers.some((m) => h >= m.startHour && h < m.endHour);
+    const checkTalents = focusTalent ? [focusTalent] : teamTalents;
+    const talentHas = checkTalents.some((t) =>
+      dates.some((d) => getTalentHoursForDate(t, d).includes(h))
+    );
+    if (req || assigned || talentHas) {
+      relevantIndices.push(idx);
+    }
+  });
+
+  if (relevantIndices.length === 0) {
+    return { hours: fullOrder.slice(7, 22), isOvernight };
+  }
+
+  const minIdx = Math.max(0, Math.min(...relevantIndices) - 2);
+  const maxIdx = Math.min(fullOrder.length - 1, Math.max(...relevantIndices) + 2);
+  return {
+    hours: fullOrder.slice(minIdx, maxIdx + 1),
+    isOvernight,
+  };
+}
+
+export function isCompanyRequestSlot(
+  task: TaskRequest,
+  dateStr: string,
+  hour: number
+): boolean {
+  if (dateStr < BASE_TODAY_DATE || dateStr > task.deadlineDate) return false;
+  const dt = new Date(`${dateStr}T00:00:00Z`);
+  const day = dt.getUTCDay();
+  if (!task.includeWeekends && (day === 0 || day === 6)) return false;
+  if (!isHourInWorkWindow(hour, task.workStartHour, task.workEndHour)) return false;
+
+  if (task.workStartHour > task.workEndHour) {
+    // 야간 연속 구간 (예: 22:00 ~ 다음날 06:00)
+    if (dateStr === BASE_TODAY_DATE && hour < task.workStartHour) return false;
+    if (dateStr === task.deadlineDate && hour >= task.deadlineHour && hour < task.workStartHour) {
+      return false;
+    }
+    if (dateStr === task.deadlineDate && hour >= task.workStartHour) return false;
+    return true;
+  }
+
+  if (dateStr === task.deadlineDate && hour + 1 > task.deadlineHour) return false;
+  return true;
+}
+
+export function buildTimelineMatrix(params: {
+  task: TaskRequest;
+  dates: string[];
+  hours: number[];
+  isOvernight: boolean;
+  focusTalent: Talent | null; // null => 조합 결과 탭
+  activeMembers: AssignedMember[];
+  teamTalents?: Talent[];
+}): TimelineMatrix {
+  const {
+    task,
+    dates,
+    hours,
+    isOvernight,
+    focusTalent,
+    activeMembers,
+    teamTalents = [],
+  } = params;
+  const cells: Record<string, Record<number, TimelineCell>> = {};
+
+  for (const d of dates) {
+    cells[d] = {};
+    const talentHours = focusTalent
+      ? getTalentHoursForDate(focusTalent, d)
+      : Array.from(new Set(teamTalents.flatMap((t) => getTalentHoursForDate(t, d))));
+
+    for (const h of hours) {
+      const companyRequested = isCompanyRequestSlot(task, d, h);
+      const assignedMember =
+        activeMembers.find(
+          (m) =>
+            m.date === d &&
+            h >= m.startHour &&
+            h < m.endHour &&
+            (focusTalent === null || m.talent.id === focusTalent.id)
+        ) ?? null;
+
+      let talentAvailable = false;
+      let state: TimelineCellState = 'neither';
+
+      if (focusTalent === null) {
+        talentAvailable = assignedMember !== null || talentHours.includes(h);
+        if (assignedMember) {
+          state = 'both';
+        } else if (companyRequested) {
+          state = 'companyOnly';
+        } else if (talentAvailable) {
+          state = 'talentOnly';
+        } else {
+          state = 'neither';
+        }
+      } else {
+        talentAvailable = talentHours.includes(h);
+        if (companyRequested && talentAvailable) {
+          state = 'both';
+        } else if (!companyRequested && talentAvailable) {
+          state = 'talentOnly';
+        } else if (companyRequested && !talentAvailable) {
+          state = 'companyOnly';
+        } else {
+          state = 'neither';
+        }
+      }
+
+      cells[d][h] = {
+        date: d,
+        hour: h,
+        state,
+        assignedMember,
+        companyRequested,
+        talentAvailable,
+      };
+    }
+  }
+
+  return { dates, hours, isOvernight, cells };
+}
+
+

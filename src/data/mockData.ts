@@ -15,6 +15,71 @@ import {
 
 export const BASE_TODAY_DATE = '2026-11-28';
 
+// 2D 시간 조합 타임라인 전용 5색 팔레트 상수 (지정 팔레트 외 색상 사용 금지)
+export const TIMELINE_COLORS = {
+  panelBg: '#1F2038',
+  textLight: '#F7F7FC',
+  hourText: '#8B7FFB',
+  both: '#D9F98F',
+  talentOnly: '#8B7FFB',
+  companyOnly: '#5B49E0',
+  companyOnlyBorder: 'rgba(247, 247, 252, 0.4)',
+  neither: 'rgba(247, 247, 252, 0.08)',
+} as const;
+
+export interface TaskTitleExampleChip {
+  label: string;
+  title: string;
+  category: TaskCategory;
+  taskType: TaskWorkType;
+  productId?: string;
+}
+
+export const TASK_TITLE_EXAMPLES: TaskTitleExampleChip[] = [
+  {
+    label: 'ex: 공개 제품 자료 정리 100건',
+    title: '공개 제품 자료 정리 100건',
+    category: '사무',
+    taskType: '자료 정리',
+    productId: 'prod-100-catalog',
+  },
+  {
+    label: 'ex: 엑셀 자료 입력 50건',
+    title: '엑셀 자료 입력 50건',
+    category: '사무',
+    taskType: '데이터 입력',
+    productId: 'prod-excel-50',
+  },
+  {
+    label: 'ex: 기본 홍보 이미지 제작',
+    title: '기본 홍보 이미지 제작',
+    category: '홍보',
+    taskType: '홍보 이미지',
+    productId: 'prod-promo-image',
+  },
+  {
+    label: 'ex: 상품 정보 10건 정리',
+    title: '상품 정보 10건 정리',
+    category: '온라인 판매',
+    taskType: '상품 등록',
+    productId: 'prod-small-10-items',
+  },
+  {
+    label: 'ex: 소량 제품 포장',
+    title: '소량 제품 포장 100개',
+    category: '포장',
+    taskType: '포장',
+    productId: 'prod-pack-small',
+  },
+  {
+    label: 'ex: 제품 외관 검수 및 불량 분류',
+    title: '제품 외관 검수 및 불량 분류 150개',
+    category: '포장',
+    taskType: '제품 검수',
+    productId: 'prod-inspect-visual',
+  },
+];
+
 export function addDaysISO(baseDateStr: string, offsetDays: number): string {
   const [y, m, d] = baseDateStr.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + offsetDays));
@@ -588,13 +653,13 @@ export const TALENTS: Talent[] = [
       },
     ],
     availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(9, 12),
-      rangeHours(9, 12),
+      [8, 9, 10, 11, 19, 20],
+      [8, 9, 10, 11, 19, 20],
       []
     ),
     dateExceptions: {
-      [addDaysISO(BASE_TODAY_DATE, 1)]: rangeHours(9, 13),
-      [addDaysISO(BASE_TODAY_DATE, 2)]: rangeHours(9, 13),
+      [addDaysISO(BASE_TODAY_DATE, 1)]: [8, 9, 10, 11, 12, 19],
+      [addDaysISO(BASE_TODAY_DATE, 2)]: [8, 9, 10, 11, 12, 19],
     },
     hourlyRate: 18000,
     completedCount: 27,
@@ -644,13 +709,13 @@ export const TALENTS: Talent[] = [
       },
     ],
     availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(12, 15),
-      rangeHours(12, 15),
+      [12, 13, 14, 18, 19],
+      [12, 13, 14, 18, 19],
       []
     ),
     dateExceptions: {
-      [addDaysISO(BASE_TODAY_DATE, 1)]: rangeHours(13, 17),
-      [addDaysISO(BASE_TODAY_DATE, 2)]: rangeHours(13, 17),
+      [addDaysISO(BASE_TODAY_DATE, 1)]: [13, 14, 15, 16, 19, 20],
+      [addDaysISO(BASE_TODAY_DATE, 2)]: [13, 14, 15, 16, 19, 20],
     },
     hourlyRate: 18500,
     completedCount: 19,
@@ -700,8 +765,8 @@ export const TALENTS: Talent[] = [
       },
     ],
     availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(15, 17),
-      rangeHours(15, 17),
+      [15, 16, 18, 19],
+      [15, 16, 18, 19],
       []
     ),
     dateExceptions: {},
@@ -973,13 +1038,13 @@ export const TALENTS: Talent[] = [
       },
     ],
     availableHoursByDayOfWeek: buildWeekdaySchedule(
-      rangeHours(9, 12),
-      rangeHours(9, 12),
-      rangeHours(9, 12)
+      [7, 8, 9, 10, 11, 18, 19],
+      [7, 8, 9, 10, 11, 18, 19],
+      [7, 8, 9, 10, 11, 18, 19]
     ),
     dateExceptions: {
-      [addDaysISO(BASE_TODAY_DATE, 1)]: rangeHours(9, 13),
-      [addDaysISO(BASE_TODAY_DATE, 2)]: rangeHours(9, 13),
+      [addDaysISO(BASE_TODAY_DATE, 1)]: [7, 8, 9, 10, 11, 12, 18, 19],
+      [addDaysISO(BASE_TODAY_DATE, 2)]: [7, 8, 9, 10, 11, 12, 18, 19],
     },
     hourlyRate: 18500,
     completedCount: 21,

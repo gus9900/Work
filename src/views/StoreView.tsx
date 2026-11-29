@@ -54,7 +54,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 : 'text-slate-600 hover:text-[#1F2038]'
             }`}
           >
-            전체 ({products.length})
+            전체 · {products.length}
           </button>
           {TASK_CATEGORIES.map((cat) => {
             const active = selectedCategories.includes(cat);

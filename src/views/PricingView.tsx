@@ -151,7 +151,7 @@ export const PricingView: React.FC<PricingViewProps> = ({
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-bold text-[#1F2038]">반복 이용 (월 정액형)</h3>
+                <h3 className="text-lg font-bold text-[#1F2038]">반복 이용 · 월 정액형</h3>
                 {subscriptionBetter && (
                   <span className="px-2.5 py-1 rounded-lg bg-[#D9F98F] text-[#1F2038] text-xs font-bold whitespace-nowrap">
                     현재 건수 기준 유리

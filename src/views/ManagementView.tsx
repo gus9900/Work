@@ -232,7 +232,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#1F2038] hover:bg-[#5B49E0] text-white text-xs font-bold transition-colors whitespace-nowrap"
           >
             <ClipboardCheck className="w-4 h-4 text-[#D9F98F]" />
-            <span>검수 중 불량 다수 발견 (시뮬레이션)</span>
+            <span>검수 중 불량 다수 발견 시연</span>
           </button>
           <button
             type="button"
@@ -240,7 +240,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors whitespace-nowrap"
           >
             <UserMinus className="w-4 h-4" />
-            <span>인력 불참 발생 (시뮬레이션)</span>
+            <span>인력 불참 발생 시연</span>
           </button>
         </div>
       </div>
@@ -461,10 +461,10 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                   }`}
                 >
                   {onsiteCheckStatus === 'none'
-                    ? '현장 체크인 (시뮬레이션)'
+                    ? '현장 체크인 시연'
                     : onsiteCheckStatus === 'checked_in'
                       ? '작업 완료 · 현장 체크아웃'
-                      : '체크아웃 완료 (초기화)'}
+                      : '체크아웃 완료 · 초기화'}
                 </button>
               </div>
             )}
@@ -496,13 +496,13 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                   </label>
                   <label className="space-y-1">
                     <span className="block font-semibold text-slate-600">
-                      포장 완료 증빙 파일 선택 (가상 · 파일명만 기록)
+                      포장 완료 증빙 파일 선택 · 파일명만 기록
                     </span>
                     <div className="flex items-center gap-2">
                       <label className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:border-[#5B49E0] px-3 py-2 font-semibold text-[#1F2038] cursor-pointer truncate">
                         <Upload className="w-3.5 h-3.5 text-[#5B49E0] shrink-0" />
                         <span className="truncate">
-                          {packProofFileName || '증빙 파일 선택(가상)'}
+                          {packProofFileName || '증빙 파일 선택'}
                         </span>
                         <input
                           type="file"
@@ -538,7 +538,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
 
                 <div className="grid grid-cols-3 gap-2.5 text-xs tabular-nums">
                   <label className="space-y-1">
-                    <span className="block font-semibold text-emerald-800">양품 (개)</span>
+                    <span className="block font-semibold text-emerald-800 whitespace-nowrap">양품 수량</span>
                     <input
                       type="number"
                       min={0}
@@ -548,7 +548,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="block font-semibold text-amber-800">불량 (개)</span>
+                    <span className="block font-semibold text-amber-800 whitespace-nowrap">불량 수량</span>
                     <input
                       type="number"
                       min={0}
@@ -558,7 +558,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="block font-semibold text-slate-600">보류 (개)</span>
+                    <span className="block font-semibold text-slate-600 whitespace-nowrap">보류 수량</span>
                     <input
                       type="number"
                       min={0}
@@ -596,12 +596,12 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                   className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-[#1F2038]">{m.talent.alias}</span>
+                    <span className="text-sm font-bold text-[#1F2038] whitespace-nowrap">{m.talent.alias}</span>
                     <SkillLevelBadge level={m.matchedSkillLevel} compact />
                   </div>
                   <p className="text-xs text-[#5B49E0] font-semibold">{m.assignedRole}</p>
                   <p className="text-xs text-slate-600 tabular-nums">
-                    {formatShortDateKR(m.date)} {m.startHour}:00–{m.endHour}:00 ({m.hours}h)
+                    {formatShortDateKR(m.date)} {m.startHour}:00–{m.endHour}:00 · {m.hours}시간
                   </p>
                 </div>
               ))}
@@ -778,7 +778,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                 className="w-full py-2.5 px-4 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold transition-colors"
               >
                 {allChecklistDone
-                  ? '검수 완료 · 정산 단계(5단계) 확정'
+                  ? '검수 완료 · 정산 5단계 확정'
                   : '완료 조건을 모두 체크하면 정산 확정 가능'}
               </button>
 
@@ -810,32 +810,34 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
               <table className="w-full text-xs text-left">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="pb-2 font-semibold">항목</th>
-                    <th className="pb-2 font-semibold">시간</th>
-                    <th className="pb-2 font-semibold text-right">금액</th>
-                    <th className="pb-2 font-semibold text-right">상태</th>
+                    <th className="pb-2 font-semibold whitespace-nowrap">항목</th>
+                    <th className="pb-2 font-semibold whitespace-nowrap">시간</th>
+                    <th className="pb-2 font-semibold text-right whitespace-nowrap">금액</th>
+                    <th className="pb-2 font-semibold text-right whitespace-nowrap">상태</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 tabular-nums">
                   {assignedMembers.map((m, idx) => (
                     <tr key={`${m.talent.id}-${idx}`}>
-                      <td className="py-2.5 font-semibold text-[#1F2038]">{m.talent.alias} 보수</td>
-                      <td className="py-2.5 text-slate-600">{m.hours}h</td>
-                      <td className="py-2.5 text-right font-semibold text-[#1F2038]">
+                      <td className="py-2.5 font-semibold text-[#1F2038] whitespace-nowrap">
+                        {m.talent.alias} 보수
+                      </td>
+                      <td className="py-2.5 text-slate-600 whitespace-nowrap">{m.hours}시간</td>
+                      <td className="py-2.5 text-right font-semibold text-[#1F2038] whitespace-nowrap">
                         {formatKRW(m.estimatedPay)}
                       </td>
-                      <td className="py-2.5 text-right text-slate-600">
+                      <td className="py-2.5 text-right text-slate-600 whitespace-nowrap">
                         {stage === 5 ? '지급 승인' : '정산 대기'}
                       </td>
                     </tr>
                   ))}
                   <tr>
-                    <td className="py-2.5 font-semibold text-[#5B49E0]">플랫폼 이용료</td>
-                    <td className="py-2.5 text-slate-600">1건</td>
-                    <td className="py-2.5 text-right font-semibold text-[#5B49E0]">
+                    <td className="py-2.5 font-semibold text-[#5B49E0] whitespace-nowrap">플랫폼 이용료</td>
+                    <td className="py-2.5 text-slate-600 whitespace-nowrap">1건</td>
+                    <td className="py-2.5 text-right font-semibold text-[#5B49E0] whitespace-nowrap">
                       {formatKRW(platformFee)}
                     </td>
-                    <td className="py-2.5 text-right text-slate-600">
+                    <td className="py-2.5 text-right text-slate-600 whitespace-nowrap">
                       {stage === 5 ? '정산 확정' : '예정'}
                     </td>
                   </tr>

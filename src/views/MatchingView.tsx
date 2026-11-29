@@ -9,8 +9,10 @@ import {
   UserX,
   Info,
   X,
-  Calendar,
   MapPin,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
 } from 'lucide-react';
 import {
   AssignedMember,
@@ -26,13 +28,20 @@ import {
   NIGHT_24H_DEMO_TASK,
   PACK_INSPECT_DEMO_TASK,
   SMALL_1H_DEMO_TASK,
+  TIMELINE_COLORS,
   formatShortDateKR,
 } from '../data/mockData';
 import {
+  buildTimelineMatrix,
   getTalentHoursForDate,
   getTalentSkillLevelForTask,
+  getTimelineDisplayDates,
+  getTimelineDisplayHours,
   includesNightHours,
   runRuleBasedMatching,
+  TimelineCell,
+  TimelineCellState,
+  TimelineMatrix,
 } from '../utils/matchingEngine';
 import { formatKRW, SkillLevelBadge, TaskTypeBadge } from '../components/CommonUI';
 
@@ -50,12 +59,41 @@ interface MatchingViewProps {
   onGoToContract: () => void;
 }
 
-const SLOT_COLORS = [
-  { bg: 'bg-[#5B49E0]', text: 'text-white' },
-  { bg: 'bg-[#8B7FFB]', text: 'text-white' },
-  { bg: 'bg-[#1F2038]', text: 'text-[#D9F98F]' },
-  { bg: 'bg-emerald-600', text: 'text-white' },
+const TIMELINE_LEGEND_ITEMS: {
+  state: TimelineCellState;
+  label: string;
+  swatchBg: string;
+  swatchBorder?: string;
+}[] = [
+  { state: 'both', label: '둘 다 가능', swatchBg: TIMELINE_COLORS.both },
+  { state: 'talentOnly', label: '개인만 가능', swatchBg: TIMELINE_COLORS.talentOnly },
+  {
+    state: 'companyOnly',
+    label: '기업만 요청',
+    swatchBg: TIMELINE_COLORS.companyOnly,
+    swatchBorder: TIMELINE_COLORS.companyOnlyBorder,
+  },
+  {
+    state: 'neither',
+    label: '해당 없음',
+    swatchBg: TIMELINE_COLORS.neither,
+    swatchBorder: 'rgba(247, 247, 252, 0.2)',
+  },
 ];
+
+function formatGridDateHeader(dateStr: string): string {
+  const [, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(`${dateStr}T00:00:00Z`);
+  const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+  return `${dayNames[dt.getUTCDay()]} ${m}/${d}`;
+}
+
+function getStateLabelKR(state: TimelineCellState): string {
+  if (state === 'both') return '둘 다 가능';
+  if (state === 'talentOnly') return '개인만 가능';
+  if (state === 'companyOnly') return '기업만 요청';
+  return '해당 없음';
+}
 
 export const MatchingView: React.FC<MatchingViewProps> = ({
   task,
@@ -75,8 +113,12 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
     member: AssignedMember;
     slotIdx: number;
   } | null>(null);
-  const [selectedTimelineDate, setSelectedTimelineDate] = useState<string | null>(null);
+  const [activeGridTab, setActiveGridTab] = useState<string>('combo');
+  const [sideBySideView, setSideBySideView] = useState<boolean>(false);
+  const [weekOffset, setWeekOffset] = useState<number>(0);
   const [timelineZoom24h, setTimelineZoom24h] = useState<boolean>(false);
+  const [highlightState, setHighlightState] = useState<TimelineCellState | null>(null);
+  const [hoveredCell, setHoveredCell] = useState<TimelineCell | null>(null);
 
   const analysis: MatchingAnalysis = useMemo(
     () => runRuleBasedMatching(task, talents, reviews),
@@ -122,59 +164,71 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
   const isOneHourTask = task.requiredHours === 1;
   const isSmallTask = task.requiredHours <= 2;
 
-  // Multi-day timeline dates present in activeMembers
-  const uniqueMemberDates = useMemo(() => {
-    const set = Array.from(new Set(activeMembers.map((m) => m.date))).sort();
-    return set.length > 0 ? set : [task.deadlineDate];
-  }, [activeMembers, task.deadlineDate]);
-
-  const activeDateForTimeline =
-    selectedTimelineDate && uniqueMemberDates.includes(selectedTimelineDate)
-      ? selectedTimelineDate
-      : uniqueMemberDates[0];
-
-  const membersForActiveDate = activeMembers.filter((m) => m.date === activeDateForTimeline);
-
-  const is24hWindow = task.workStartHour === 0 && task.workEndHour === 24;
-  let timelineStart = 9;
-  let timelineEnd = 19;
-  if (timelineZoom24h || (is24hWindow && membersForActiveDate.length === 0)) {
-    timelineStart = 0;
-    timelineEnd = 24;
-  } else if (membersForActiveDate.length > 0) {
-    const minM = Math.min(...membersForActiveDate.map((m) => m.startHour));
-    const maxM = Math.max(...membersForActiveDate.map((m) => m.endHour));
-    if (task.workStartHour < task.workEndHour && !is24hWindow) {
-      timelineStart = Math.max(0, Math.min(minM, task.workStartHour));
-      timelineEnd = Math.min(
-        24,
-        Math.max(
-          maxM,
-          task.workEndHour,
-          activeDateForTimeline === task.deadlineDate ? task.deadlineHour + 1 : 0
-        )
-      );
-    } else {
-      timelineStart = Math.max(0, minM - 1);
-      timelineEnd = Math.min(
-        24,
-        Math.max(
-          maxM + 1,
-          minM + 4,
-          activeDateForTimeline === task.deadlineDate && task.deadlineHour >= minM
-            ? Math.min(24, task.deadlineHour + 1)
-            : 0
-        )
-      );
+  // Unique participating talents in the active combo
+  const uniqueTeamTalents = useMemo(() => {
+    const map = new Map<string, Talent>();
+    for (const m of activeMembers) {
+      if (!map.has(m.talent.id)) map.set(m.talent.id, m.talent);
     }
-  } else if (task.workStartHour < task.workEndHour) {
-    timelineStart = Math.max(0, task.workStartHour);
-    timelineEnd = Math.min(24, Math.max(task.workEndHour, task.deadlineHour + 1));
-  } else {
-    timelineStart = 0;
-    timelineEnd = 24;
-  }
-  const totalSpan = Math.max(1, timelineEnd - timelineStart);
+    return Array.from(map.values());
+  }, [activeMembers]);
+
+  const effectiveGridTab =
+    activeGridTab === 'combo' || uniqueTeamTalents.some((t) => t.id === activeGridTab)
+      ? activeGridTab
+      : 'combo';
+
+  const focusTalent =
+    effectiveGridTab === 'combo'
+      ? null
+      : uniqueTeamTalents.find((t) => t.id === effectiveGridTab) ?? null;
+
+  const dateInfo = useMemo(
+    () => getTimelineDisplayDates(task, weekOffset),
+    [task, weekOffset]
+  );
+
+  const hourInfo = useMemo(
+    () =>
+      getTimelineDisplayHours(
+        task,
+        focusTalent,
+        activeMembers,
+        dateInfo.dates,
+        timelineZoom24h,
+        uniqueTeamTalents
+      ),
+    [task, focusTalent, activeMembers, dateInfo.dates, timelineZoom24h, uniqueTeamTalents]
+  );
+
+  const mainMatrix = useMemo(
+    () =>
+      buildTimelineMatrix({
+        task,
+        dates: dateInfo.dates,
+        hours: hourInfo.hours,
+        isOvernight: hourInfo.isOvernight,
+        focusTalent,
+        activeMembers,
+        teamTalents: uniqueTeamTalents,
+      }),
+    [task, dateInfo.dates, hourInfo.hours, hourInfo.isOvernight, focusTalent, activeMembers, uniqueTeamTalents]
+  );
+
+  const sideBySideMatrices = useMemo(() => {
+    if (!sideBySideView) return [];
+    return uniqueTeamTalents.map((t) => ({
+      talent: t,
+      matrix: buildTimelineMatrix({
+        task,
+        dates: dateInfo.dates,
+        hours: hourInfo.hours,
+        isOvernight: hourInfo.isOvernight,
+        focusTalent: t,
+        activeMembers,
+      }),
+    }));
+  }, [sideBySideView, uniqueTeamTalents, task, dateInfo.dates, hourInfo.hours, hourInfo.isOvernight, activeMembers]);
 
   const swapCandidates = useMemo(() => {
     if (!swapModalSlot) return [];
@@ -247,7 +301,10 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => onChangeTask({ ...DEFAULT_DEMO_TASK })}
+            onClick={() => {
+              setWeekOffset(0);
+              onChangeTask({ ...DEFAULT_DEMO_TASK });
+            }}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
               !task.isPackInspectBundle &&
               task.requiredHours === 8 &&
@@ -258,44 +315,56 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
           >
-            8인시 당일(18시)
+            8인시 당일 · 18시
           </button>
           <button
             type="button"
-            onClick={() => onChangeTask({ ...PACK_INSPECT_DEMO_TASK })}
+            onClick={() => {
+              setWeekOffset(0);
+              onChangeTask({ ...PACK_INSPECT_DEMO_TASK });
+            }}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
               task.isPackInspectBundle
                 ? 'bg-[#5B49E0] text-white border-[#5B49E0]'
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
           >
-            포장+검수 6인시(현장)
+            포장+검수 6인시 · 현장
           </button>
           <button
             type="button"
-            onClick={() => onChangeTask({ ...NIGHT_24H_DEMO_TASK })}
+            onClick={() => {
+              setWeekOffset(0);
+              onChangeTask({ ...NIGHT_24H_DEMO_TASK });
+            }}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
               task.workStartHour === 22 && task.workEndHour === 6
                 ? 'bg-[#5B49E0] text-white border-[#5B49E0]'
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
           >
-            야간·새벽(22–06시)
+            야간·새벽 22–06시
           </button>
           <button
             type="button"
-            onClick={() => onChangeTask({ ...SMALL_1H_DEMO_TASK })}
+            onClick={() => {
+              setWeekOffset(0);
+              onChangeTask({ ...SMALL_1H_DEMO_TASK });
+            }}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
               task.requiredHours === 1
                 ? 'bg-[#5B49E0] text-white border-[#5B49E0]'
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
           >
-            1인시 소규모(17시)
+            1인시 소규모 · 17시
           </button>
           <button
             type="button"
-            onClick={() => onChangeTask({ ...MULTI_DAY_DEMO_TASK })}
+            onClick={() => {
+              setWeekOffset(0);
+              onChangeTask({ ...MULTI_DAY_DEMO_TASK });
+            }}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
               !task.isPackInspectBundle &&
               task.deadlineDate === MULTI_DAY_DEMO_TASK.deadlineDate &&
@@ -304,18 +373,21 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
           >
-            모레 마감(2일 배분)
+            모레 마감 · 2일 배분
           </button>
           <button
             type="button"
-            onClick={() => onChangeTask({ ...IMPOSSIBLE_DEADLINE_TASK })}
+            onClick={() => {
+              setWeekOffset(0);
+              onChangeTask({ ...IMPOSSIBLE_DEADLINE_TASK });
+            }}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
               task.deadlineDate === DEFAULT_DEMO_TASK.deadlineDate && task.deadlineHour <= 13
                 ? 'bg-red-600 text-white border-red-600'
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
           >
-            마감 불가(13시)
+            마감 불가 · 13시
           </button>
         </div>
       </div>
@@ -346,7 +418,7 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
               onClick={() => onChangeTask({ ...task, workStartHour: 9, workEndHour: 18 })}
               className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 font-semibold text-amber-950 hover:bg-amber-100 whitespace-nowrap"
             >
-              주간(09–18시) 전환
+              주간 09–18시 전환
             </button>
           </div>
         </div>
@@ -389,7 +461,7 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
               onClick={() => onChangeTask({ ...MULTI_DAY_DEMO_TASK })}
               className="px-4 py-2.5 rounded-xl bg-white border border-red-300 text-red-900 hover:bg-red-100 text-xs font-semibold whitespace-nowrap"
             >
-              마감 모레로 연장 (2일 배분)
+              마감 모레로 연장 · 2일 배분
             </button>
           </div>
         </div>
@@ -492,7 +564,7 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                         : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
                     }`}
                   >
-                    {combo.label} ({combo.scoreBreakdown.total}점)
+                    {combo.label} · {combo.scoreBreakdown.total}점
                   </button>
                 );
               })}
@@ -501,173 +573,379 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
         )}
       </section>
 
-      {/* Gantt Timeline Visualization (Multi-day tab support) */}
-      <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-bold text-[#1F2038]">
-              {isOneHourTask ? '단독 수행 타임라인 (1시간 블록)' : '업무 시간 조합 타임라인'}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {uniqueMemberDates.length > 1
-                ? '작업 가능 기간이 여러 날로 설정되어 날짜별 탭으로 구간 배분을 확인할 수 있습니다.'
-                : '색 블록을 클릭하면 해당 인력의 가능 시간, 직무 역량 레벨, 수행 이력을 볼 수 있습니다.'}
+      {/* Dark Navy 2D Date × Hour Timeline Visualization */}
+      <section
+        className="rounded-2xl p-5 sm:p-6 space-y-5 border border-[#1F2038]"
+        style={{ backgroundColor: TIMELINE_COLORS.panelBg, color: TIMELINE_COLORS.textLight }}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="text-base font-bold" style={{ color: TIMELINE_COLORS.textLight }}>
+                {isOneHourTask ? '1시간 단독 수행 타임라인' : '업무 시간 조합 타임라인'}
+              </h3>
+              <span
+                className="px-2.5 py-0.5 rounded-lg text-xs font-bold tabular-nums whitespace-nowrap"
+                style={
+                  isFulfilled
+                    ? { backgroundColor: TIMELINE_COLORS.both, color: TIMELINE_COLORS.panelBg }
+                    : {
+                        backgroundColor: TIMELINE_COLORS.companyOnly,
+                        color: TIMELINE_COLORS.textLight,
+                        border: `1px solid ${TIMELINE_COLORS.companyOnlyBorder}`,
+                      }
+                }
+              >
+                {totalAssignedHours} / {task.requiredHours}시간 {isFulfilled ? '충족' : '부족'}
+              </span>
+            </div>
+            <p className="text-xs opacity-80">
+              {hourInfo.isOvernight
+                ? '야간·새벽 연속 시간대 순서로 표시됩니다. 셀을 클릭하면 배정 인재 상세를 확인할 수 있습니다.'
+                : '기업 요청 시간과 인재 가능 시간의 교차 매칭을 일자·시간대 격자로 한눈에 확인합니다.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {uniqueMemberDates.length > 1 ? (
-              <div className="inline-flex items-center gap-1 p-1 bg-[#F7F7FC] border border-slate-200 rounded-xl">
-                <Calendar className="w-3.5 h-3.5 text-[#5B49E0] ml-2" />
-                {uniqueMemberDates.map((d) => {
-                  const dayHours = activeMembers
-                    .filter((m) => m.date === d)
-                    .reduce((s, m) => s + m.hours, 0);
-                  const active = d === activeDateForTimeline;
-                  return (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setSelectedTimelineDate(d)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap ${
-                        active
-                          ? 'bg-[#5B49E0] text-white'
-                          : 'text-slate-600 hover:text-[#1F2038]'
-                      }`}
-                    >
-                      {formatShortDateKR(d)} · {dayHours}h
-                    </button>
-                  );
-                })}
+            {dateInfo.hasMoreWeeks && (
+              <div className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 p-1">
+                <button
+                  type="button"
+                  disabled={weekOffset === 0}
+                  onClick={() => setWeekOffset((w) => Math.max(0, w - 1))}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold disabled:opacity-35 hover:bg-white/10 inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  이전 주
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((w) => w + 1)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold hover:bg-white/10 inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  다음 주
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
               </div>
-            ) : (
-              <span className="text-xs font-semibold text-[#5B49E0] whitespace-nowrap">
-                {formatShortDateKR(activeDateForTimeline)} · 블록 클릭 시 상세 표시
-              </span>
             )}
+
             <button
               type="button"
               onClick={() => setTimelineZoom24h((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap"
+              style={
                 timelineZoom24h
-                  ? 'bg-[#1F2038] border-[#1F2038] text-[#D9F98F]'
-                  : 'bg-[#F7F7FC] border-slate-200 text-slate-700 hover:border-[#5B49E0]'
-              }`}
+                  ? {
+                      backgroundColor: TIMELINE_COLORS.both,
+                      color: TIMELINE_COLORS.panelBg,
+                      borderColor: TIMELINE_COLORS.both,
+                    }
+                  : {
+                      backgroundColor: 'rgba(247, 247, 252, 0.08)',
+                      color: TIMELINE_COLORS.textLight,
+                      borderColor: 'rgba(247, 247, 252, 0.25)',
+                    }
+              }
             >
-              {timelineZoom24h ? '배정 구간 확대 보기' : '24시간 전체 보기 (00–24시)'}
+              {timelineZoom24h ? '요청·배정 구간 확대' : '24시간 전체 보기'}
             </button>
+
+            {uniqueTeamTalents.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setSideBySideView((v) => !v)}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap"
+                style={
+                  sideBySideView
+                    ? {
+                        backgroundColor: TIMELINE_COLORS.talentOnly,
+                        color: TIMELINE_COLORS.panelBg,
+                        borderColor: TIMELINE_COLORS.talentOnly,
+                      }
+                    : {
+                        backgroundColor: 'rgba(247, 247, 252, 0.08)',
+                        color: TIMELINE_COLORS.textLight,
+                        borderColor: 'rgba(247, 247, 252, 0.25)',
+                      }
+                }
+              >
+                <Columns2 className="w-3.5 h-3.5" />
+                <span>나란히 보기</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="overflow-x-auto pb-2">
-          <div className={`${totalSpan > 14 ? 'min-w-[820px]' : 'min-w-[680px]'} space-y-3`}>
-            {/* Hour header */}
-            <div className="grid grid-cols-12 items-center">
-              <div className="col-span-3 text-xs font-semibold text-slate-500">참여 인재 / 역할</div>
-              <div className="col-span-9 relative h-6 flex">
-                {Array.from({ length: totalSpan + 1 }).map((_, idx) => {
-                  const hour = timelineStart + idx;
-                  const skipOdd = totalSpan > 16 && idx % 2 === 1 && idx !== totalSpan;
-                  return (
-                    <div
-                      key={hour}
-                      className="flex-1 text-[11px] font-medium text-slate-400 tabular-nums relative"
-                    >
-                      {!skipOdd && (
-                        <span className="-translate-x-1/2 inline-block">
-                          {String(hour).padStart(2, '0')}:00
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+        {/* Horizontally scrollable participant tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSideBySideView(false);
+              setActiveGridTab('combo');
+            }}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0"
+            style={
+              !sideBySideView && effectiveGridTab === 'combo'
+                ? { backgroundColor: TIMELINE_COLORS.both, color: TIMELINE_COLORS.panelBg }
+                : {
+                    backgroundColor: 'rgba(247, 247, 252, 0.08)',
+                    color: TIMELINE_COLORS.textLight,
+                    border: '1px solid rgba(247, 247, 252, 0.16)',
+                  }
+            }
+          >
+            조합 결과
+          </button>
 
-            {/* Gantt rows */}
-            <div className="relative space-y-2.5">
-              {membersForActiveDate.map((member, idx) => {
-                const color = SLOT_COLORS[idx % SLOT_COLORS.length];
-                const leftPct = Math.max(
-                  0,
-                  Math.min(100, ((member.startHour - timelineStart) / totalSpan) * 100)
-                );
-                const widthPct = Math.max(
-                  0,
-                  Math.min(100 - leftPct, (member.hours / totalSpan) * 100)
-                );
+          {uniqueTeamTalents.map((t) => {
+            const tHours = activeMembers
+              .filter((m) => m.talent.id === t.id)
+              .reduce((sum, m) => sum + m.hours, 0);
+            const active = !sideBySideView && effectiveGridTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setSideBySideView(false);
+                  setActiveGridTab(t.id);
+                }}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 tabular-nums"
+                style={
+                  active
+                    ? { backgroundColor: TIMELINE_COLORS.talentOnly, color: TIMELINE_COLORS.panelBg }
+                    : {
+                        backgroundColor: 'rgba(247, 247, 252, 0.08)',
+                        color: TIMELINE_COLORS.textLight,
+                        border: '1px solid rgba(247, 247, 252, 0.16)',
+                      }
+                }
+              >
+                {t.alias} · {tHours}시간
+              </button>
+            );
+          })}
+        </div>
 
-                return (
-                  <div key={`${member.talent.id}-${member.date}-${idx}`} className="grid grid-cols-12 items-center">
-                    <div className="col-span-3 pr-3">
-                      <p className="text-sm font-bold text-[#1F2038]">{member.talent.alias}</p>
-                      <p className="text-xs text-slate-500">{member.assignedRole}</p>
-                    </div>
-                    <div className="col-span-9 relative h-11 bg-[#F7F7FC] rounded-xl border border-slate-200/80">
-                      {activeDateForTimeline === task.deadlineDate &&
-                        task.deadlineHour >= timelineStart &&
-                        task.deadlineHour <= timelineEnd && (
-                          <div
-                            className="absolute top-0 bottom-0 border-r-2 border-dashed border-red-400 z-10 pointer-events-none"
-                            style={{
-                              left: `${((task.deadlineHour - timelineStart) / totalSpan) * 100}%`,
-                            }}
-                          />
-                        )}
-                      <button
-                        type="button"
-                        onClick={() => setActivePopoverMember(member)}
-                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        className={`absolute top-1.5 bottom-1.5 rounded-lg ${color.bg} ${color.text} px-2.5 flex items-center justify-between text-xs font-semibold shadow-xs hover:opacity-95 transition-opacity tabular-nums overflow-hidden`}
-                      >
-                        <span className="truncate">
-                          {String(member.startHour).padStart(2, '0')}:00–
-                          {String(member.endHour).padStart(2, '0')}:00
-                        </span>
-                        <span className="ml-1 shrink-0">{member.hours}h</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Integrated timeline bar */}
-              {!isOneHourTask && (
-                <div className="grid grid-cols-12 items-center pt-2 border-t border-slate-100">
-                  <div className="col-span-3 pr-3">
-                    <p className="text-xs font-bold text-[#5B49E0]">해당 일자 합산</p>
-                    <p className="text-[11px] text-slate-500">겹침·공백 없음 확인</p>
-                  </div>
-                  <div className="col-span-9 relative h-9 bg-slate-100 rounded-xl overflow-hidden">
-                    {membersForActiveDate.map((member, idx) => {
-                      const color = SLOT_COLORS[idx % SLOT_COLORS.length];
-                      const leftPct = ((member.startHour - timelineStart) / totalSpan) * 100;
-                      const widthPct = (member.hours / totalSpan) * 100;
-                      return (
-                        <button
-                          key={`sum-${member.talent.id}-${idx}`}
-                          type="button"
-                          onClick={() => setActivePopoverMember(member)}
-                          style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                          className={`absolute top-1 bottom-1 ${color.bg} ${color.text} text-[11px] font-bold flex items-center justify-center border-r border-white/30`}
-                        >
-                          {member.talent.alias.replace('인재 ', '')} ({member.hours}h)
-                        </button>
-                      );
-                    })}
-                  </div>
+        {/* 2D Matrix Grid View (Single or Side-by-Side Desktop) */}
+        {(() => {
+          const renderGrid = (
+            matrix: TimelineMatrix,
+            isComboMode: boolean,
+            compactHeader?: string
+          ) => (
+            <div className="space-y-2">
+              {compactHeader && (
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-bold" style={{ color: TIMELINE_COLORS.both }}>
+                    {compactHeader}
+                  </span>
                 </div>
               )}
+              <div className="overflow-x-auto pb-1">
+                <table className="w-full border-separate border-spacing-1 text-center">
+                  <thead>
+                    <tr>
+                      <th
+                        className="sticky left-0 z-10 px-2 py-1.5 text-left text-[11px] font-semibold whitespace-nowrap"
+                        style={{
+                          backgroundColor: TIMELINE_COLORS.panelBg,
+                          color: TIMELINE_COLORS.hourText,
+                        }}
+                      >
+                        시간
+                      </th>
+                      {matrix.dates.map((d) => {
+                        const isDeadlineDay = d === task.deadlineDate;
+                        return (
+                          <th
+                            key={d}
+                            className="px-1.5 py-1.5 text-[11px] font-bold whitespace-nowrap tabular-nums"
+                            style={{
+                              color: isDeadlineDay
+                                ? TIMELINE_COLORS.both
+                                : TIMELINE_COLORS.textLight,
+                            }}
+                          >
+                            {formatGridDateHeader(d)}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matrix.hours.map((h) => (
+                      <tr key={h}>
+                        <td
+                          className="sticky left-0 z-10 px-2 py-0.5 text-left text-[11px] font-semibold tabular-nums whitespace-nowrap"
+                          style={{
+                            backgroundColor: TIMELINE_COLORS.panelBg,
+                            color: TIMELINE_COLORS.hourText,
+                          }}
+                        >
+                          {h}시
+                        </td>
+                        {matrix.dates.map((d) => {
+                          const cell = matrix.cells[d]?.[h];
+                          if (!cell) return null;
+                          const isDimmed =
+                            highlightState !== null && cell.state !== highlightState;
+                          const isHighlighted =
+                            highlightState !== null && cell.state === highlightState;
+
+                          let bg: string = TIMELINE_COLORS.neither;
+                          let border = '1px solid transparent';
+                          let textColor: string = TIMELINE_COLORS.textLight;
+
+                          if (cell.state === 'both') {
+                            bg = TIMELINE_COLORS.both;
+                            textColor = TIMELINE_COLORS.panelBg;
+                            if (cell.assignedMember) {
+                              border = `1.5px solid ${TIMELINE_COLORS.panelBg}`;
+                            }
+                          } else if (cell.state === 'talentOnly') {
+                            bg = TIMELINE_COLORS.talentOnly;
+                            textColor = TIMELINE_COLORS.panelBg;
+                          } else if (cell.state === 'companyOnly') {
+                            bg = TIMELINE_COLORS.companyOnly;
+                            border = `1px solid ${TIMELINE_COLORS.companyOnlyBorder}`;
+                            textColor = TIMELINE_COLORS.textLight;
+                          }
+
+                          if (isHighlighted) {
+                            border = `1.5px solid ${TIMELINE_COLORS.textLight}`;
+                          }
+
+                          const initial = cell.assignedMember
+                            ? cell.assignedMember.talent.alias.replace('인재 ', '')
+                            : '';
+                          const cellAria = `${formatGridDateHeader(d)} ${String(h).padStart(
+                            2,
+                            '0'
+                          )}시–${String(h + 1).padStart(2, '0')}시, ${getStateLabelKR(cell.state)}${
+                            cell.assignedMember ? `, ${cell.assignedMember.talent.alias} 배정` : ''
+                          }`;
+
+                          return (
+                            <td key={`${d}-${h}`} className="p-0">
+                              <button
+                                type="button"
+                                aria-label={cellAria}
+                                onMouseEnter={() => setHoveredCell(cell)}
+                                onFocus={() => setHoveredCell(cell)}
+                                onClick={() => {
+                                  setHoveredCell(cell);
+                                  if (cell.assignedMember) {
+                                    setActivePopoverMember(cell.assignedMember);
+                                  }
+                                }}
+                                style={{
+                                  backgroundColor: bg,
+                                  border,
+                                  color: textColor,
+                                  opacity: isDimmed ? 0.25 : 1,
+                                }}
+                                className={`w-full min-w-[44px] ${
+                                  compactHeader ? 'h-6 text-[10px]' : 'h-7 text-[11px]'
+                                } rounded-md font-bold tabular-nums flex items-center justify-center transition-opacity`}
+                              >
+                                {cell.assignedMember
+                                  ? isComboMode
+                                    ? initial
+                                    : '✓'
+                                  : ''}
+                              </button>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
+          );
+
+          if (sideBySideView && sideBySideMatrices.length > 1) {
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {sideBySideMatrices.map(({ talent, matrix }) => (
+                  <div
+                    key={talent.id}
+                    className="rounded-xl p-3 border border-white/10 bg-white/[0.02]"
+                  >
+                    {renderGrid(matrix, false, `${talent.alias} · ${talent.region}`)}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          return renderGrid(mainMatrix, focusTalent === null);
+        })()}
+
+        {/* Single-row interactive legend + live cell detail */}
+        <div className="pt-2 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {TIMELINE_LEGEND_ITEMS.map((item) => {
+              const selected = highlightState === item.state;
+              return (
+                <button
+                  key={item.state}
+                  type="button"
+                  onClick={() =>
+                    setHighlightState((prev) => (prev === item.state ? null : item.state))
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: 'rgba(247, 247, 252, 0.16)',
+                          color: TIMELINE_COLORS.textLight,
+                          border: `1px solid ${TIMELINE_COLORS.textLight}`,
+                        }
+                      : {
+                          backgroundColor: 'transparent',
+                          color: TIMELINE_COLORS.textLight,
+                          border: '1px solid rgba(247, 247, 252, 0.16)',
+                        }
+                  }
+                >
+                  <span
+                    className="w-3 h-3 rounded-xs shrink-0"
+                    style={{
+                      backgroundColor: item.swatchBg,
+                      border: item.swatchBorder ? `1px solid ${item.swatchBorder}` : 'none',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-xs tabular-nums opacity-90 whitespace-nowrap">
+            {hoveredCell
+              ? `${formatGridDateHeader(hoveredCell.date)} ${String(hoveredCell.hour).padStart(
+                  2,
+                  '0'
+                )}:00 · ${getStateLabelKR(hoveredCell.state)}${
+                  hoveredCell.assignedMember
+                    ? ` · ${hoveredCell.assignedMember.talent.alias} 배정`
+                    : ''
+                }`
+              : '셀을 클릭하거나 범례를 눌러 구간을 강조해 보세요'}
           </div>
         </div>
 
-        {/* Popover Detail Card when a Gantt block is clicked */}
+        {/* Popover Detail Card when an assigned cell is clicked */}
         {activePopoverMember && (
-          <div className="p-4 rounded-xl bg-[#F7F7FC] border border-[#8B7FFB] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-[#F7F7FC] border border-[#8B7FFB] text-[#1F2038] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-[#1F2038]">
+                <span className="text-sm font-bold text-[#1F2038] whitespace-nowrap">
                   {activePopoverMember.talent.alias} ({activePopoverMember.talent.region})
                 </span>
                 <span className="text-xs text-[#5B49E0] font-semibold">
@@ -679,13 +957,14 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                 />
               </div>
               <p className="text-xs text-slate-600 tabular-nums">
-                배정 구간: {formatShortDateKR(activePopoverMember.date)} {activePopoverMember.startHour}:00–
-                {activePopoverMember.endHour}:00 · 완료 {activePopoverMember.talent.completedCount}건 · 납기 준수율{' '}
-                {activePopoverMember.talent.onTimeRate}%
+                <span className="whitespace-nowrap">배정 시간</span>: {formatShortDateKR(activePopoverMember.date)}{' '}
+                {activePopoverMember.startHour}:00–{activePopoverMember.endHour}:00 ·{' '}
+                <span className="whitespace-nowrap">완료 건수</span> {activePopoverMember.talent.completedCount}건 ·{' '}
+                <span className="whitespace-nowrap">납기 준수율</span> {activePopoverMember.talent.onTimeRate}%
               </p>
               <p className="text-xs text-slate-500">
-                고용24 이수 과정: {activePopoverMember.talent.work24CourseName ?? '인증 내역'} (
-                {activePopoverMember.talent.work24Hours ?? 0}시간) · 보유 역량:{' '}
+                고용24 이수 과정: {activePopoverMember.talent.work24CourseName ?? '인증 내역'} ·{' '}
+                {activePopoverMember.talent.work24Hours ?? 0}시간 · 보유 역량:{' '}
                 {activePopoverMember.talent.skills.join(' · ')}
               </p>
             </div>
@@ -744,15 +1023,12 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                     <span className="text-xs font-semibold text-[#5B49E0]">
                       {member.assignedRole}
                     </span>
-                    <h4 className="text-lg font-bold text-[#1F2038] mt-0.5">
-                      {member.talent.alias}{' '}
-                      <span className="text-xs font-normal text-slate-500">
-                        ({member.talent.region})
-                      </span>
+                    <h4 className="text-lg font-bold text-[#1F2038] mt-0.5 whitespace-nowrap">
+                      {member.talent.alias} ({member.talent.region})
                     </h4>
                   </div>
                   <span className="px-2.5 py-1 rounded-lg bg-[#F7F7FC] border border-slate-200 text-xs font-bold text-[#1F2038] tabular-nums whitespace-nowrap">
-                    {formatShortDateKR(member.date).split('(')[0]} {member.startHour}:00–{member.endHour}:00 ({member.hours}h)
+                    {formatShortDateKR(member.date).split('(')[0]} {member.startHour}:00–{member.endHour}:00 · {member.hours}시간
                   </span>
                 </div>
 
@@ -760,8 +1036,8 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <SkillLevelBadge level={member.matchedSkillLevel} skillName={task.taskType} />
                   {member.talent.workModes.includes('현장 방문') && (
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-[#1F2038]">
-                      현장({member.talent.visitRegions.join('·')})
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-[#1F2038] whitespace-nowrap">
+                      현장 · {member.talent.visitRegions.join('·')}
                     </span>
                   )}
                 </div>
@@ -769,10 +1045,10 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                 {/* Verification Badges */}
                 <div className="space-y-1.5 text-xs text-slate-700 pt-1">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="inline-flex items-center gap-1 font-medium">
+                    <span className="inline-flex items-center gap-1 font-medium whitespace-nowrap">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> 본인 확인
                     </span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#5B49E0]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#5B49E0] whitespace-nowrap">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#5B49E0]" /> 고용24 교육 이수 인증
                     </span>
                   </div>
@@ -782,15 +1058,15 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                 </div>
 
                 <div className="p-3 rounded-xl bg-[#F7F7FC] text-xs text-slate-600 space-y-1.5 tabular-nums">
-                  <div className="flex justify-between">
-                    <span>수행 이력</span>
-                    <span className="font-semibold text-[#1F2038]">
+                  <div className="flex justify-between gap-2">
+                    <span className="whitespace-nowrap">수행 이력</span>
+                    <span className="font-semibold text-[#1F2038] whitespace-nowrap">
                       완료 {member.talent.completedCount}건 · 납기 준수 {member.talent.onTimeRate}%
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>적용 시급</span>
-                    <span className="font-semibold text-[#1F2038]">
+                  <div className="flex justify-between gap-2">
+                    <span className="whitespace-nowrap">적용 시급</span>
+                    <span className="font-semibold text-[#1F2038] whitespace-nowrap">
                       {formatKRW(member.talent.hourlyRate)} / h
                     </span>
                   </div>
@@ -988,31 +1264,31 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 tabular-nums">
           <div className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200">
-            <p className="text-xs text-slate-500">1. 역량·레벨 (25점)</p>
+            <p className="text-xs text-slate-500 whitespace-nowrap">1. 역량·레벨 · 25점</p>
             <p className="text-lg font-bold text-[#1F2038] mt-1">
               {baseCombo?.scoreBreakdown.skillMatch ?? 0}점
             </p>
           </div>
           <div className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200">
-            <p className="text-xs text-slate-500">2. 시간 일치율 (35점)</p>
+            <p className="text-xs text-slate-500 whitespace-nowrap">2. 시간 일치율 · 35점</p>
             <p className="text-lg font-bold text-[#5B49E0] mt-1">
               {baseCombo?.scoreBreakdown.timeFit ?? 0}점
             </p>
           </div>
           <div className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200">
-            <p className="text-xs text-slate-500">3. 유사 업무 평판 (15점)</p>
+            <p className="text-xs text-slate-500 whitespace-nowrap">3. 유사 업무 평판 · 15점</p>
             <p className="text-lg font-bold text-[#5B49E0] mt-1">
               {baseCombo?.scoreBreakdown.similarReputation ?? 0}점
             </p>
           </div>
           <div className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200">
-            <p className="text-xs text-slate-500">4. 수행 이력 (15점)</p>
+            <p className="text-xs text-slate-500 whitespace-nowrap">4. 수행 이력 · 15점</p>
             <p className="text-lg font-bold text-[#1F2038] mt-1">
               {baseCombo?.scoreBreakdown.history ?? 0}점
             </p>
           </div>
           <div className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200 col-span-2 sm:col-span-1">
-            <p className="text-xs text-slate-500">5. 비용 적합성 (10점)</p>
+            <p className="text-xs text-slate-500 whitespace-nowrap">5. 비용 적합성 · 10점</p>
             <p className="text-lg font-bold text-[#1F2038] mt-1">
               {baseCombo?.scoreBreakdown.cost ?? 0}점
             </p>
@@ -1038,7 +1314,9 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                   key={ex.talent.id}
                   className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs"
                 >
-                  <span className="font-bold text-[#1F2038] shrink-0">{ex.talent.alias}</span>
+                  <span className="font-bold text-[#1F2038] shrink-0 whitespace-nowrap">
+                    {ex.talent.alias}
+                  </span>
                   <span className="text-slate-600 text-right">{ex.reason}</span>
                 </div>
               ))}

@@ -30,7 +30,7 @@ import { IljogakLogo } from './CommonUI';
 import { OfflineIndicator, PWAInstallButton } from './PWAInstallButton';
 
 export const COMPANY_MENU_ITEMS: { id: CompanyMenuId; label: string; icon: React.ReactNode }[] = [
-  { id: 'dashboard', label: '대시보드(홈)', icon: <LayoutDashboard className="w-4 h-4" /> },
+  { id: 'dashboard', label: '대시보드 홈', icon: <LayoutDashboard className="w-4 h-4" /> },
   { id: 'store', label: '업무 상품 스토어', icon: <Store className="w-4 h-4" /> },
   { id: 'pricing', label: '이용 요금', icon: <CreditCard className="w-4 h-4" /> },
   { id: 'diagnosis', label: '무료 업무 진단', icon: <ClipboardCheck className="w-4 h-4" /> },
@@ -44,7 +44,7 @@ export const COMPANY_MENU_ITEMS: { id: CompanyMenuId; label: string; icon: React
 ];
 
 export const TALENT_MENU_ITEMS: { id: TalentMenuId; label: string; icon: React.ReactNode }[] = [
-  { id: 'talent_home', label: '내 대시보드(홈)', icon: <LayoutDashboard className="w-4 h-4" /> },
+  { id: 'talent_home', label: '내 대시보드 홈', icon: <LayoutDashboard className="w-4 h-4" /> },
   { id: 'talent_profile', label: '내 프로필·인증', icon: <UserCheck className="w-4 h-4" /> },
   { id: 'talent_levels', label: '내 역량 레벨', icon: <Layers className="w-4 h-4" /> },
   { id: 'talent_calendar', label: '가능 시간 캘린더', icon: <Calendar className="w-4 h-4" /> },
@@ -89,7 +89,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
   const isHome = activeMenu === homeId;
   const activeLabel =
     menuItems.find((item) => item.id === activeMenu)?.label ??
-    (userMode === 'company' ? '대시보드(홈)' : '내 대시보드(홈)');
+    (userMode === 'company' ? '대시보드 홈' : '내 대시보드 홈');
 
   // Focus trap & Esc handling inside slide-over drawer
   useEffect(() => {
@@ -169,7 +169,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
 
             <div className="px-5 pt-4 pb-2 flex items-center justify-between">
               <p className="text-xs font-semibold text-[#D9F98F]">
-                {userMode === 'company' ? '기업용 메뉴 (11개)' : '개인용 메뉴 (11개)'}
+                {userMode === 'company' ? '기업용 메뉴 · 11개' : '개인용 메뉴 · 11개'}
               </p>
               <span className="text-[11px] text-slate-400">Esc 닫기</span>
             </div>
@@ -265,7 +265,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                 aria-label="음성 명령 안내 (앱 전용)"
               >
                 <Mic className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">음성(앱 전용)</span>
+                <span className="hidden xl:inline">음성 · 앱 전용</span>
               </button>
             )}
 
@@ -366,7 +366,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
               고용24 연계 인증(가상 데이터). 실제 연동 시 이용 약관·개인정보 제공 동의·기관 협의 필요.
             </p>
           </div>
-          <p className="shrink-0">일조각 · AI 기반 경남 소기업 업무 지원 플랫폼 (김해·창원 시범 모델)</p>
+          <p className="shrink-0">일조각 · AI 기반 경남 소기업 업무 지원 플랫폼 · 경남 지역 시범 모델</p>
         </div>
       </footer>
       <OfflineIndicator />

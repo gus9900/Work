@@ -314,29 +314,29 @@ export const ContractView: React.FC<ContractViewProps> = ({
                 q: '1. 기업 담당자가 작업 순서·방식을 실시간으로 지휘·감독하나요?',
                 val: directSupervision,
                 set: setDirectSupervision,
-                yesLabel: '예 (실시간 지휘·감독)',
-                noLabel: '아니오 (완료 조건만 제시)',
+                yesLabel: '예 · 실시간 지휘·감독',
+                noLabel: '아니오 · 완료 조건만 제시',
               },
               {
                 q: '2. 특정 근무 장소(사업장 출근)나 고정 출퇴근 시각을 강제하나요?',
                 val: fixedTimePlace,
                 set: setFixedTimePlace,
-                yesLabel: '예 (장소·시각 지정)',
-                noLabel: '아니오 (마감 내 자율 수행)',
+                yesLabel: '예 · 장소·시각 지정',
+                noLabel: '아니오 · 마감 내 자율 수행',
               },
               {
                 q: '3. 작업에 필요한 PC·소프트웨어 등 주요 도구를 기업이 전속 제공하나요?',
                 val: companyTools,
                 set: setCompanyTools,
-                yesLabel: '예 (기업 장비 사용)',
-                noLabel: '아니오 (수행자 본인 장비)',
+                yesLabel: '예 · 기업 장비 사용',
+                noLabel: '아니오 · 수행자 본인 장비',
               },
               {
                 q: '4. 불가피할 때 사전 합의 하에 작업 방식이나 구간 조정이 자유로운가요?',
                 val: allowSubstitute,
                 set: setAllowSubstitute,
-                yesLabel: '예 (결과물 중심 유연 수행)',
-                noLabel: '아니오 (본인 전속 고정 근무)',
+                yesLabel: '예 · 결과물 중심 유연 수행',
+                noLabel: '아니오 · 본인 전속 고정 근무',
               },
             ].map((item, idx) => (
               <div key={idx} className="p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-2.5">
@@ -520,7 +520,7 @@ export const ContractView: React.FC<ContractViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-[#F7F7FC] text-xs font-semibold text-[#1F2038]"
             >
               <FileText className="w-3.5 h-3.5 text-[#5B49E0]" />
-              <span>{showReadOnlyView ? '서명 요약 접기' : '서명 완료 계약서 열람(읽기 전용)'}</span>
+              <span>{showReadOnlyView ? '서명 요약 접기' : '서명 완료 계약서 열람 · 읽기 전용'}</span>
             </button>
           )}
         </div>
@@ -600,7 +600,7 @@ export const ContractView: React.FC<ContractViewProps> = ({
               )}
             </div>
             <SignaturePad
-              signerLabel="기업 담당자 (김해 정밀부품 소기업)"
+              signerLabel="기업 담당자 · 김해 정밀부품 소기업"
               disabled={!contractReadConfirmed}
               existingDataUrl={contractState.companySignature?.dataUrl ?? null}
               onComplete={onCompanySign}

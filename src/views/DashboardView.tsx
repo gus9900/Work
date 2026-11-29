@@ -77,7 +77,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5">
             <p className="text-xs sm:text-sm font-medium text-[#D9F98F]">
-              AI 기반 경남 소기업 업무 지원 플랫폼 · 김해·창원 시범 모델
+              AI 기반 경남 소기업 업무 지원 플랫폼 · 경남 소재의 소기업, 반복 업무가 많은 온라인 판매 기업 대상 시범 모델
             </p>
             <h2
               className="text-2xl sm:text-4xl font-bold leading-tight tracking-tight"
@@ -88,8 +88,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               기업은 본업에 집중하다.
             </h2>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              사람을 채용하는 서비스가 아니라, 필요한 업무를 해결하는 제안 모델입니다. 1인시 소규모 단건
-              업무부터 8인시 이상 분할 조합 업무까지 검증된 지역 인력과 안전하게 연결합니다.
+              사람을 채용하는 서비스가 아니라, 필요한 업무를 해결하는 제안 모델입니다. 경남 소재의 소기업과 반복 업무가 많은 온라인 판매 기업을 위해 1인시 단건 업무부터 8인시 이상 분할 조합 업무까지 검증된 지역 인력과 안전하게 연결합니다.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button

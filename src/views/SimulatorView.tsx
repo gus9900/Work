@@ -65,7 +65,7 @@ export const SimulatorView: React.FC = () => {
                   : 'bg-[#F7F7FC] border-slate-200 text-[#1F2038] hover:border-[#5B49E0]'
               }`}
             >
-              {preset}건 {preset === 200 ? '(손익분기점)' : ''}
+              {preset}건{preset === 200 ? ' · 손익분기점' : ''}
             </button>
           ))}
         </div>

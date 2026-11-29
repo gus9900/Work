@@ -34,21 +34,68 @@ export function getSecurityGrade(dataType: DataSecurityType): SecurityGrade {
 export const IljogakLogo: React.FC<{ dark?: boolean }> = ({ dark = true }) => (
   <div className="flex items-center gap-2.5 select-none">
     <svg
-      width="32"
-      height="32"
-      viewBox="0 0 36 36"
+      width="34"
+      height="34"
+      viewBox="0 0 100 100"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect x="2" y="2" width="32" height="32" rx="9" fill="#5B49E0" />
-      <path
-        d="M11 11H16.5C16.5 9.6 17.6 8.5 19 8.5C20.4 8.5 21.5 9.6 21.5 11H25V16.5C26.4 16.5 27.5 17.6 27.5 19C27.5 20.4 26.4 21.5 25 21.5V25H19.5C19.5 23.6 18.4 22.5 17 22.5C15.6 22.5 14.5 23.6 14.5 25H11V11Z"
-        fill="#FFFFFF"
-        fillOpacity="0.95"
+      {/* Background container matches dark navy or subtle frame on light header */}
+      <rect
+        x="2"
+        y="2"
+        width="96"
+        height="96"
+        rx="20"
+        fill="#1F2038"
       />
-      <rect x="19" y="14" width="6" height="6" rx="1.8" fill="#D9F98F" />
+      {/* Top-Left interlocked puzzle piece (#8B7FFB) */}
+      <path
+        d="M21 31 H48 V41 C52 41 55 44 55 48 C55 52 52 55 48 55 V62 H39 C39 58 36 55 32 55 C28 55 25 58 25 62 H21 V52 C25 52 28 49 28 45 C28 41 25 38 21 38 Z"
+        fill="#8B7FFB"
+        stroke="#1F2038"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      {/* Bottom-Left interlocked puzzle piece (#5B49E0) */}
+      <path
+        d="M21 62 H25 C25 58 28 55 32 55 C36 55 39 58 39 62 H48 V70 C44 70 41 73 41 77 C41 81 44 84 48 84 V89 H21 V81 C17 81 14 78 14 74 C14 70 17 67 21 67 Z"
+        fill="#5B49E0"
+        stroke="#1F2038"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      {/* Bottom-Right interlocked puzzle piece: 60% #8B7FFB + 40% #F7F7FC */}
+      <g>
+        <path
+          d="M48 62 H56 C56 66 59 69 63 69 C67 69 70 66 70 62 H76 V89 H67 C67 93 64 96 60 96 C56 96 53 93 53 89 H48 V84 C44 84 41 81 41 77 C41 73 44 70 48 70 Z"
+          fill="#F7F7FC"
+        />
+        <path
+          d="M48 62 H56 C56 66 59 69 63 69 C67 69 70 66 70 62 H76 V89 H67 C67 93 64 96 60 96 C56 96 53 93 53 89 H48 V84 C44 84 41 81 41 77 C41 73 44 70 48 70 Z"
+          fill="#8B7FFB"
+          fillOpacity="0.6"
+          stroke="#1F2038"
+          strokeWidth="3.2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      </g>
+      {/* Top-Right floating puzzle piece (#D9F98F) rotated clockwise */}
+      <g transform="translate(71 29) rotate(28) translate(-71 -29)">
+        <path
+          d="M57 14 H85 V42 H68 C68 46 65 49 61 49 C57 49 54 46 54 42 H57 V33 C61 33 64 30 64 26 C64 22 61 19 57 19 Z"
+          fill="#D9F98F"
+          stroke="#1F2038"
+          strokeWidth="3.2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      </g>
     </svg>
     <span
       className={`text-lg font-bold tracking-tight whitespace-nowrap ${
@@ -165,18 +212,18 @@ export const SecurityGradeIndicator: React.FC<{
       ? {
           wrap: 'bg-emerald-50 text-emerald-800 border-emerald-200',
           icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />,
-          label: '허용 (공개·저위험)',
+          label: '허용 · 공개·저위험',
         }
       : grade === '조건부'
         ? {
             wrap: 'bg-amber-50 text-amber-900 border-amber-200',
             icon: <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />,
-            label: '조건부 (식별정보 점검 필요)',
+            label: '조건부 · 식별정보 점검 필요',
           }
         : {
             wrap: 'bg-red-50 text-red-800 border-red-200',
             icon: <XOctagon className="w-3.5 h-3.5 text-red-600 shrink-0" />,
-            label: '제외 (기밀·등록 차단)',
+            label: '제외 · 기밀 등록 차단',
           };
 
   return (
