@@ -11,15 +11,25 @@ import {
   ArrowLeft,
   Calendar,
   Layers,
+  MapPin,
+  Package,
+  ClipboardCheck,
+  Upload,
 } from 'lucide-react';
 import {
   DataSecurityType,
+  DefectRecordMethod,
+  OnsiteProductHandling,
+  PackingMaterialOwner,
   PricingPlan,
   SkillLevelNum,
   Talent,
   TalentReview,
+  TaskCategory,
   TaskRequest,
   TaskWorkType,
+  VisitRegion,
+  WorkMode,
 } from '../types/iljogak';
 import {
   addDaysISO,
@@ -28,14 +38,23 @@ import {
   DEFAULT_DEMO_TASK,
   formatShortDateKR,
   getNextFridayISO,
+  getTaxonomyForCategory,
   IMPOSSIBLE_DEADLINE_TASK,
   MULTI_DAY_DEMO_TASK,
+  PACK_INSPECT_DEMO_TASK,
   SKILL_LEVEL_CRITERIA,
   SMALL_1H_DEMO_TASK,
+  TASK_CATEGORIES,
   TASK_WORK_TYPES,
 } from '../data/mockData';
 import { runRuleBasedMatching } from '../utils/matchingEngine';
-import { formatKRW, getSecurityGrade, SecurityGradeIndicator, SkillLevelBadge } from '../components/CommonUI';
+import {
+  formatKRW,
+  getSecurityGrade,
+  SecurityGradeIndicator,
+  SkillLevelBadge,
+  TaskTypeBadge,
+} from '../components/CommonUI';
 
 interface RegistrationViewProps {
   task: TaskRequest;
@@ -65,7 +84,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const [hoursWarning, setHoursWarning] = useState<string | null>(null);
   const [dateQuickMode, setDateQuickMode] = useState<'today' | 'tomorrow' | 'friday' | 'custom'>('today');
 
-  const grade = getSecurityGrade(task.dataType);
+  const baseGrade = getSecurityGrade(task.dataType);
+  const grade = task.isUnreleasedPrototypePhysical ? '제외' : baseGrade;
   const isBlocked = grade === '제외';
 
   const maxDate = addDaysISO(BASE_TODAY_DATE, 30);
@@ -130,7 +150,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   };
 
   const loadScenario = (
-    type: 'default' | 'small1h' | 'multiday' | 'impossible' | 'confidential'
+    type: 'default' | 'small1h' | 'packinspect' | 'multiday' | 'impossible' | 'confidential'
   ) => {
     setHoursWarning(null);
     if (type === 'default') {
@@ -143,6 +163,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
       setHoursInputRaw(String(SMALL_1H_DEMO_TASK.requiredHours));
       setDateQuickMode('today');
       setStep(2);
+    } else if (type === 'packinspect') {
+      onChangeTask({ ...PACK_INSPECT_DEMO_TASK });
+      setHoursInputRaw(String(PACK_INSPECT_DEMO_TASK.requiredHours));
+      setDateQuickMode('tomorrow');
+      setStep(1);
     } else if (type === 'multiday') {
       onChangeTask({ ...MULTI_DAY_DEMO_TASK });
       setHoursInputRaw(String(MULTI_DAY_DEMO_TASK.requiredHours));
@@ -164,6 +189,39 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     }
   };
 
+  const handleCategoryChange = (nextCat: TaskCategory) => {
+    const meta = getTaxonomyForCategory(nextCat);
+    const isOnsite = meta.defaultWorkMode === '현장 방문';
+    onChangeTask({
+      ...task,
+      category: nextCat,
+      taskType: meta.subTypes[0],
+      workMode: meta.defaultWorkMode,
+      isPackInspectBundle: false,
+      requiredSkills: [...meta.defaultSkills],
+      checklist: meta.defaultChecklist.map((label, idx) => ({
+        id: `chk-cat-${idx}`,
+        label,
+        checked: false,
+      })),
+      workRegion: isOnsite ? (task.workRegion ?? '김해') : task.workRegion,
+      onsiteLocationDetail: isOnsite
+        ? (task.onsiteLocationDetail ?? '김해시 주촌면 작업장 (상세 주소는 계약 확정 후 공개)')
+        : task.onsiteLocationDetail,
+      workEnvironment: isOnsite
+        ? (task.workEnvironment ?? '실내 작업장 · 작업대/조명 구비')
+        : task.workEnvironment,
+      safetyGearProvided: isOnsite ? (task.safetyGearProvided ?? true) : task.safetyGearProvided,
+      productHandling: isOnsite ? (task.productHandling ?? '일반') : task.productHandling,
+      packagingQuantity: nextCat === '포장' ? (task.packagingQuantity ?? 100) : task.packagingQuantity,
+      packingMaterialOwner: nextCat === '포장' ? (task.packingMaterialOwner ?? '기업 제공') : task.packingMaterialOwner,
+      inspectionQuantity: nextCat === '제품 검수' ? (task.inspectionQuantity ?? 150) : task.inspectionQuantity,
+      inspectionCriteriaText: nextCat === '제품 검수' ? (task.inspectionCriteriaText ?? '외관 스크래치·파손·라벨 누락·수량 일치 확인') : task.inspectionCriteriaText,
+      defectRuleText: nextCat === '제품 검수' ? (task.defectRuleText ?? '기준표 외관 훼손·수량 미달 시 불량 분리 기록') : task.defectRuleText,
+      defectRecordMethod: nextCat === '제품 검수' ? (task.defectRecordMethod ?? '사진 첨부') : task.defectRecordMethod,
+    });
+  };
+
   const canProceedConditional =
     grade !== '조건부' ||
     (task.conditionalChecks.legalBasis &&
@@ -177,7 +235,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
         <div>
           <h2 className="text-xl font-bold text-[#1F2038]">업무 단위 등록 (4단계)</h2>
           <p className="text-sm text-slate-600 mt-1">
-            1인시 소규모 단건부터 40인시 다일 분할까지, 마감 날짜·작업 시간대·요구 역량 레벨·완료 조건을 입력합니다.
+            1인시 소규모 단건부터 40인시 다일 분할, 현장 방문(포장·제품 검수)까지 입력합니다.
           </p>
         </div>
 
@@ -195,6 +253,13 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             className="px-3 py-2 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#5B49E0] whitespace-nowrap"
           >
             1인시 소규모 단건
+          </button>
+          <button
+            type="button"
+            onClick={() => loadScenario('packinspect')}
+            className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-900 whitespace-nowrap"
+          >
+            포장+검수 6인시 현장
           </button>
           <button
             type="button"
@@ -263,7 +328,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-6">
         {step === 1 && (
           <div className="space-y-5">
-            <h3 className="text-base font-bold text-[#1F2038]">1단계. 업무 범위 및 분량 입력</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-[#1F2038]">1단계. 업무 범위 및 분량 입력</h3>
+              <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-600">업무명</label>
@@ -276,17 +345,17 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-600">업무 분류</label>
+                <label className="block text-xs font-semibold text-slate-600">업무 분류 (5대 분류)</label>
                 <select
                   value={task.category}
-                  onChange={(e) =>
-                    onChangeTask({ ...task, category: e.target.value as TaskRequest['category'] })
-                  }
+                  onChange={(e) => handleCategoryChange(e.target.value as TaskCategory)}
                   className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-sm font-medium text-[#1F2038]"
                 >
-                  <option value="사무">사무</option>
-                  <option value="홍보">홍보</option>
-                  <option value="온라인 판매">온라인 판매</option>
+                  {TASK_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -310,6 +379,284 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               </div>
             </div>
 
+            {/* Work Mode + Pack-Inspect Bundle Toggle */}
+            <div className="p-4 rounded-2xl bg-[#F7F7FC] border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <span className="block text-xs font-bold text-[#1F2038]">수행 방식 선택</span>
+                <div className="inline-flex p-1 bg-white border border-slate-200 rounded-xl">
+                  {(['원격', '현장 방문'] as WorkMode[]).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() =>
+                        onChangeTask({
+                          ...task,
+                          workMode: mode,
+                          workRegion: mode === '현장 방문' ? (task.workRegion ?? '김해') : task.workRegion,
+                        })
+                      }
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        task.workMode === mode
+                          ? 'bg-[#5B49E0] text-white'
+                          : 'text-slate-600 hover:text-[#1F2038]'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(task.category === '포장' || task.category === '제품 검수') && (
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-[#5B49E0] cursor-pointer bg-white px-3.5 py-2 rounded-xl border border-[#8B7FFB]/40">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(task.isPackInspectBundle)}
+                    onChange={(e) =>
+                      onChangeTask({ ...task, isPackInspectBundle: e.target.checked })
+                    }
+                    className="rounded accent-[#5B49E0]"
+                  />
+                  <span>포장 + 별도 인력 교차 검수 묶음 적용</span>
+                </label>
+              )}
+            </div>
+
+            {/* Conditional Onsite Section */}
+            {task.workMode === '현장 방문' && (
+              <div className="p-5 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#1F2038]">
+                    <MapPin className="w-4 h-4 text-[#5B49E0]" />
+                    <span>현장 방문 근무 조건 · 안전수칙 입력</span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-amber-900">
+                    상세 주소는 계약 확정 후 공개됩니다 (사전엔 시·군까지만 노출)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-700">방문 지역 (시·군)</span>
+                    <select
+                      value={task.workRegion ?? '김해'}
+                      onChange={(e) =>
+                        onChangeTask({ ...task, workRegion: e.target.value as VisitRegion })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-[#1F2038]"
+                    >
+                      <option value="김해">김해</option>
+                      <option value="창원">창원</option>
+                      <option value="양산">양산</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="block font-semibold text-slate-700">근무 장소 (시·군/읍·면 단위 안내)</span>
+                    <input
+                      type="text"
+                      value={task.onsiteLocationDetail ?? ''}
+                      onChange={(e) =>
+                        onChangeTask({ ...task, onsiteLocationDetail: e.target.value })
+                      }
+                      placeholder="예: 김해시 주촌면 일반 작업장 (상세 주소는 계약 확정 후 공개)"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[#1F2038]"
+                    />
+                  </label>
+
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="block font-semibold text-slate-700">작업 환경</span>
+                    <input
+                      type="text"
+                      value={task.workEnvironment ?? ''}
+                      onChange={(e) =>
+                        onChangeTask({ ...task, workEnvironment: e.target.value })
+                      }
+                      placeholder="예: 실내 포장실 · 작업대/조명 구비 · 상온"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[#1F2038]"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-700">취급 제품 특성</span>
+                    <select
+                      value={task.productHandling ?? '일반'}
+                      onChange={(e) =>
+                        onChangeTask({
+                          ...task,
+                          productHandling: e.target.value as OnsiteProductHandling,
+                        })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-[#1F2038]"
+                    >
+                      <option value="일반">일반 제품</option>
+                      <option value="파손 주의">파손 주의 제품</option>
+                      <option value="식품·위생 관련">식품·위생 관련</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#1F2038] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={task.safetyGearProvided !== false}
+                      onChange={(e) =>
+                        onChangeTask({ ...task, safetyGearProvided: e.target.checked })
+                      }
+                      className="rounded accent-[#5B49E0]"
+                    />
+                    <span>보호장비(면장갑·안전수칙 안내문) 기업 현장 제공 확인</span>
+                  </label>
+                  <span className="text-[11px] text-slate-600">
+                    ※ 위험물·화약류·초고가 귀중품 등은 현장 위탁이 제한됩니다.
+                  </span>
+                </div>
+
+                {task.productHandling === '식품·위생 관련' && (
+                  <div className="p-3 rounded-xl bg-amber-100 border border-amber-300 text-xs text-amber-950 font-semibold">
+                    위생·인허가 관련 확인 필요: 식품·위생 관련 품목은 보건증·위생복장·작업장 인허가 기준을 사전 확인해 주세요.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Conditional Packaging Inputs */}
+            {(task.category === '포장' || task.isPackInspectBundle) && (
+              <div className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#1F2038]">
+                  <Package className="w-4 h-4 text-[#5B49E0]" />
+                  <span>포장 업무 전용 설정</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-600">포장 수량 (개)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={task.packagingQuantity ?? 100}
+                      onChange={(e) =>
+                        onChangeTask({
+                          ...task,
+                          packagingQuantity: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-bold text-[#1F2038] tabular-nums"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-600">포장재 제공 주체</span>
+                    <select
+                      value={task.packingMaterialOwner ?? '기업 제공'}
+                      onChange={(e) =>
+                        onChangeTask({
+                          ...task,
+                          packingMaterialOwner: e.target.value as PackingMaterialOwner,
+                        })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-[#1F2038]"
+                    >
+                      <option value="기업 제공">기업 현장 제공</option>
+                      <option value="별도 협의">별도 협의</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-600">
+                      포장 규격·방법 안내 파일 (가상 · 파일명 기록)
+                    </span>
+                    <label className="flex items-center justify-center gap-1.5 w-full rounded-xl border border-slate-200 bg-white hover:border-[#5B49E0] px-3 py-2 font-semibold text-[#1F2038] cursor-pointer truncate">
+                      <Upload className="w-3.5 h-3.5 text-[#5B49E0] shrink-0" />
+                      <span className="truncate">
+                        {task.packagingGuideFileName || '안내 파일 선택(가상)'}
+                      </span>
+                      <input
+                        type="file"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            onChangeTask({ ...task, packagingGuideFileName: f.name });
+                          }
+                        }}
+                      />
+                    </label>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* Conditional Inspection Inputs */}
+            {(task.category === '제품 검수' || task.isPackInspectBundle) && (
+              <div className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#1F2038]">
+                  <ClipboardCheck className="w-4 h-4 text-[#5B49E0]" />
+                  <span>제품 검수 전용 설정</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-600">검수 수량 (개)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={task.inspectionQuantity ?? 120}
+                      onChange={(e) =>
+                        onChangeTask({
+                          ...task,
+                          inspectionQuantity: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-bold text-[#1F2038] tabular-nums"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-600">불량 기록 방식</span>
+                    <select
+                      value={task.defectRecordMethod ?? '사진 첨부'}
+                      onChange={(e) =>
+                        onChangeTask({
+                          ...task,
+                          defectRecordMethod: e.target.value as DefectRecordMethod,
+                        })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-[#1F2038]"
+                    >
+                      <option value="사진 첨부">사진 첨부</option>
+                      <option value="체크 기록">체크 기록</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1 sm:col-span-3">
+                    <span className="block font-semibold text-slate-600">검수 기준표</span>
+                    <input
+                      type="text"
+                      value={task.inspectionCriteriaText ?? ''}
+                      onChange={(e) =>
+                        onChangeTask({ ...task, inspectionCriteriaText: e.target.value })
+                      }
+                      placeholder="예: 외관 스크래치·찍힘·오염·라벨 일치 및 수량 확인"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[#1F2038]"
+                    />
+                  </label>
+
+                  <label className="space-y-1 sm:col-span-3">
+                    <span className="block font-semibold text-slate-600">불량 판정 기준</span>
+                    <input
+                      type="text"
+                      value={task.defectRuleText ?? ''}
+                      onChange={(e) =>
+                        onChangeTask({ ...task, defectRuleText: e.target.value })
+                      }
+                      placeholder="예: 스크래치 3mm 이상 또는 바코드 훼손 시 불량 분리"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[#1F2038]"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-600">
                 업무 범위 · 분량 상세 설명
@@ -326,7 +673,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               <div>
                 <p className="text-xs font-semibold text-slate-600">현재 선택된 자료 보안 등급</p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  3단계 조건 확인에서 자료 유형별 보안 점검 항목을 상세히 확인할 수 있습니다.
+                  3단계 조건 확인에서 자료 유형 및 미공개 시제품 노출 여부를 상세히 점검합니다.
                 </p>
               </div>
               <SecurityGradeIndicator grade={grade} size="md" />
@@ -850,6 +1197,27 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 </div>
               )}
 
+              {/* Physical Prototype Exposure Check for Onsite/Product Inspection */}
+              <label className="flex items-start gap-2.5 p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 text-xs text-[#1F2038] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(task.isUnreleasedPrototypePhysical)}
+                  onChange={(e) =>
+                    onChangeTask({
+                      ...task,
+                      isUnreleasedPrototypePhysical: e.target.checked,
+                    })
+                  }
+                  className="mt-0.5 rounded accent-[#5B49E0]"
+                />
+                <span>
+                  <strong>미공개 시제품·핵심 제조기술 실물 노출 여부</strong>
+                  <span className="block text-slate-500 mt-0.5">
+                    외부 공개 전 시제품·핵심 공정 부품의 실물 노출이 필요한 경우 자동으로 [제외] 등급으로 차단됩니다.
+                  </span>
+                </span>
+              </label>
+
               {grade === '제외' && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-300 space-y-2">
                   <div className="flex items-center gap-2 text-red-900 text-sm font-bold">
@@ -857,8 +1225,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                     <span>제외 등급 · 업무 등록 차단됨</span>
                   </div>
                   <p className="text-xs text-red-800 leading-relaxed">
-                    기밀·고위험 자료(설계도면, 원가, 미가공 개인정보)는 외부 다수 인력에게 분할 위탁할 수 없습니다.
-                    사내 전담 인력으로 내부 처리하거나 기밀 정보를 완전히 분리한 뒤 다시 등록해 주세요.
+                    {task.isUnreleasedPrototypePhysical
+                      ? '미공개 시제품·핵심 기술 노출이 포함된 현장 검수·포장은 외부 위탁 제외 등급입니다. 사내 전담 인력으로 처리해 주세요.'
+                      : '기밀·고위험 자료(설계도면, 원가, 미가공 개인정보)는 외부 다수 인력에게 분할 위탁할 수 없습니다. 사내 전담 인력으로 내부 처리하거나 기밀 정보를 완전히 분리한 뒤 다시 등록해 주세요.'}
                   </p>
                 </div>
               )}
@@ -926,8 +1295,12 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
 
             <div className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
-                <p className="text-xs text-slate-500">업무명</p>
+                <p className="text-xs text-slate-500">업무명 · 수행 방식</p>
                 <p className="text-sm font-bold text-[#1F2038] mt-0.5 truncate">{task.title}</p>
+                <p className="text-[11px] font-semibold text-[#5B49E0] mt-0.5">
+                  {task.workMode}
+                  {task.workMode === '현장 방문' && task.workRegion ? ` (${task.workRegion})` : ''}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-slate-500">필요 인시 / 마감</p>

@@ -12,9 +12,12 @@ import {
   Talent,
   TalentMenuId,
   TalentReview,
+  TaskCategory,
   TaskProduct,
   TaskRequest,
   UserMode,
+  VisitRegion,
+  WorkMode,
 } from './types/iljogak';
 import {
   addDaysISO,
@@ -23,6 +26,7 @@ import {
   INITIAL_OFFERED_TASKS,
   INITIAL_REVISIONS,
   INITIAL_SUBMISSIONS,
+  PACK_INSPECT_DEMO_TASK,
   TALENTS,
   TASK_PRODUCTS,
 } from './data/mockData';
@@ -73,6 +77,7 @@ export default function App() {
   const [reviews, setReviews] = useState<TalentReview[]>(INITIAL_TALENT_REVIEWS);
   const [companyReviews, setCompanyReviews] = useState<CompanyReview[]>(INITIAL_COMPANY_REVIEWS);
   const [selectedReputationTalentId, setSelectedReputationTalentId] = useState<string>('t-a');
+  const [storeFilterCategories, setStoreFilterCategories] = useState<TaskCategory[]>([]);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
   const [contractState, setContractState] = useState<ContractState>(() => ({
@@ -108,7 +113,24 @@ export default function App() {
     window.setTimeout(() => setDemoNotice(null), 5000);
   }, []);
 
-  // Detect ?app=1 / standalone PWA & ?demo=1 + Ctrl+Shift+D shortcut (§5-1, §5-14, §8)
+  const activatePackInspectDemo = useCallback(() => {
+    setTask({ ...PACK_INSPECT_DEMO_TASK });
+    setSelectedComboIndex(0);
+    setManualReplacements({});
+    setContractType('independent');
+    setManagementStage(4);
+    setRevisions(INITIAL_REVISIONS);
+    setReviews(INITIAL_TALENT_REVIEWS);
+    setSelectedReputationTalentId('t-n');
+    setUserMode('company');
+    setActiveMenu('matching');
+    setDemoNotice(
+      '현장 포장+교차 검수 데모("소량 제품 포장 후 최종 검수 6인시 · 김해 현장")가 자동 입력되었습니다.'
+    );
+    window.setTimeout(() => setDemoNotice(null), 5000);
+  }, []);
+
+  // Detect ?app=1 / standalone PWA & ?demo=1 / ?demo=pack + Ctrl+Shift+D shortcut (§5-1, §5-14, §8)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const standaloneMatch =
@@ -119,7 +141,10 @@ export default function App() {
       setIsAppMode(true);
     }
 
-    if (params.get('demo') === '1') {
+    const demoParam = params.get('demo');
+    if (demoParam === 'pack') {
+      activatePackInspectDemo();
+    } else if (demoParam === '1') {
       activateHiddenDemo();
     }
 
@@ -132,7 +157,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleGlobalKey);
     return () => window.removeEventListener('keydown', handleGlobalKey);
-  }, [activateHiddenDemo]);
+  }, [activateHiddenDemo, activatePackInspectDemo]);
 
   // Auto-invalidate electronic signatures if contract terms/task change (§5-8)
   useEffect(() => {
@@ -201,18 +226,23 @@ export default function App() {
   };
 
   const handleSelectProduct = (product: TaskProduct) => {
+    const isOnsite = product.workMode === '현장 방문';
+    const isPack = product.category === '포장' || Boolean(product.isPackInspectBundle);
+    const isInspect = product.category === '제품 검수' || Boolean(product.isPackInspectBundle);
     setTask({
       productId: product.id,
       title: product.title,
       category: product.category,
       taskType: product.taskType,
+      workMode: product.workMode,
+      isPackInspectBundle: product.isPackInspectBundle,
       scope: product.scopeTemplate,
       requiredHours: product.requiredHours,
-      deadlineDate: DEFAULT_DEMO_TASK.deadlineDate,
+      deadlineDate: isOnsite ? addDaysISO(BASE_TODAY_DATE, 1) : DEFAULT_DEMO_TASK.deadlineDate,
       deadlineHour: product.defaultDeadlineHour,
       workStartHour: 9,
       workEndHour: 18,
-      includeWeekends: product.requiredHours === 1,
+      includeWeekends: product.requiredHours === 1 || isOnsite,
       budgetCap: product.estimatedPay + 20000,
       requiredSkills: [...product.requiredSkills],
       minSkillLevel: product.minSkillLevel,
@@ -228,6 +258,18 @@ export default function App() {
         deidentify: product.dataType !== 'internal_pii',
         accessControl: product.dataType !== 'internal_pii',
       },
+      workRegion: isOnsite ? '김해' : undefined,
+      onsiteLocationDetail: isOnsite ? '김해시 주촌면 작업장 (상세 주소는 계약 확정 후 공개)' : undefined,
+      workEnvironment: isOnsite ? '실내 작업장 · 작업대/조명 구비' : undefined,
+      safetyGearProvided: isOnsite ? true : undefined,
+      productHandling: isOnsite ? '일반' : undefined,
+      packagingQuantity: isPack ? 100 : undefined,
+      packingMaterialOwner: isPack ? '기업 제공' : undefined,
+      inspectionQuantity: isInspect ? 120 : undefined,
+      inspectionCriteriaText: isInspect ? '외관 스크래치·파손·라벨 누락·수량 일치 여부 확인' : undefined,
+      defectRuleText: isInspect ? '기준표 외관 훼손·수량 미달 시 불량 분리 기록' : undefined,
+      defectRecordMethod: isInspect ? '사진 첨부' : undefined,
+      isUnreleasedPrototypePhysical: false,
     });
     setSelectedComboIndex(0);
     setManualReplacements({});
@@ -365,6 +407,32 @@ export default function App() {
     );
   };
 
+  const handleUpdateTalentOnsitePrefs = (
+    talentId: string,
+    workModes: WorkMode[],
+    visitRegions: VisitRegion[]
+  ) => {
+    setTalents((prev) =>
+      prev.map((t) => (t.id === talentId ? { ...t, workModes, visitRegions } : t))
+    );
+  };
+
+  const handleToggleStoreCategory = (cat: TaskCategory | 'ALL') => {
+    if (cat === 'ALL') {
+      setStoreFilterCategories([]);
+      return;
+    }
+    setStoreFilterCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const handleOpenStoreCategory = (cat: TaskCategory) => {
+    setStoreFilterCategories([cat]);
+    setUserMode('company');
+    setActiveMenu('store');
+  };
+
   const handleExecuteVoiceRule = (rule: VoiceCommandRule) => {
     if (rule.actionType === 'open_menu') {
       setMenuDrawerOpen(true);
@@ -377,6 +445,9 @@ export default function App() {
       } else {
         if (rule.requiredMode && rule.requiredMode !== userMode) {
           setUserMode(rule.requiredMode);
+        }
+        if (rule.targetMenu === 'store' && rule.filterCategory) {
+          setStoreFilterCategories([rule.filterCategory]);
         }
         setActiveMenu(rule.targetMenu);
       }
@@ -468,6 +539,7 @@ export default function App() {
           talents={talents}
           onUpdateTalentWeeklyHours={handleUpdateTalentWeeklyHours}
           onUpdateTalentDateException={handleUpdateTalentDateException}
+          onUpdateTalentOnsitePrefs={handleUpdateTalentOnsitePrefs}
           offeredTasks={offeredTasks}
           onRespondOffer={handleRespondOffer}
           reviews={reviews}
@@ -488,6 +560,7 @@ export default function App() {
               isAppMode={isAppMode}
               onOpenVoiceModal={() => setVoiceModalOpen(true)}
               onSelectProduct={handleSelectProduct}
+              onOpenStoreCategory={handleOpenStoreCategory}
               onNavigate={setActiveMenu}
             />
           )}
@@ -495,6 +568,8 @@ export default function App() {
           {activeMenu === 'store' && (
             <StoreView
               products={TASK_PRODUCTS}
+              selectedCategories={storeFilterCategories}
+              onToggleCategory={handleToggleStoreCategory}
               onSelectProduct={handleSelectProduct}
             />
           )}

@@ -10,6 +10,7 @@ import {
   FileText,
   History,
   Lock,
+  MapPin,
 } from 'lucide-react';
 import {
   AssignedMember,
@@ -18,7 +19,7 @@ import {
   TaskRequest,
 } from '../types/iljogak';
 import { formatShortDateKR } from '../data/mockData';
-import { formatKRW } from '../components/CommonUI';
+import { formatKRW, TaskTypeBadge } from '../components/CommonUI';
 import { SignaturePad } from '../components/SignaturePad';
 
 interface ContractViewProps {
@@ -42,7 +43,9 @@ export const ContractView: React.FC<ContractViewProps> = ({
 }) => {
   // 4 Substance Check Questions
   const [directSupervision, setDirectSupervision] = useState<'yes' | 'no'>('no');
-  const [fixedTimePlace, setFixedTimePlace] = useState<'yes' | 'no'>('no');
+  const [fixedTimePlace, setFixedTimePlace] = useState<'yes' | 'no'>(
+    task.workMode === '현장 방문' ? 'yes' : 'no'
+  );
   const [companyTools, setCompanyTools] = useState<'yes' | 'no'>('no');
   const [allowSubstitute, setAllowSubstitute] = useState<'yes' | 'no'>('yes');
 
@@ -54,6 +57,10 @@ export const ContractView: React.FC<ContractViewProps> = ({
     c1: true,
     c2: true,
     c3: true,
+    onsite1: true,
+    onsite2: true,
+    onsite3: true,
+    onsite4: true,
   });
 
   // Contract Preview Confirmation (§5-8)
@@ -76,7 +83,7 @@ export const ContractView: React.FC<ContractViewProps> = ({
   const recMax = task.requiredHours * (hourlyBase + 3500);
   const totalPay = assignedMembers.reduce((s, m) => s + m.estimatedPay, 0);
 
-  const inspectionItems =
+  const baseInspectionItems =
     contractType === 'part_time'
       ? [
           { id: 'c1', label: '법정 최저임금 이상 시급 책정 여부 (확인 필요)' },
@@ -88,6 +95,21 @@ export const ContractView: React.FC<ContractViewProps> = ({
           { id: 'c2', label: '일방적 과업 변경 금지 및 부당 보수 차감 방지 조항 확인 필요' },
           { id: 'c3', label: '검수 이의 제기 및 분쟁 조정 절차 안내 포함 여부 점검 항목' },
         ];
+
+  const onsiteChecklistItems =
+    task.workMode === '현장 방문'
+      ? [
+          { id: 'onsite1', label: '[현장 필수] 안전수칙 사전 안내 및 작업 환경 확인 완료' },
+          { id: 'onsite2', label: '[현장 필수] 작업 중 사고 발생 시 처리 절차·비상 연락망 안내' },
+          {
+            id: 'onsite3',
+            label: `[현장 필수] 보호장비(장갑·안전화 등) 제공 주체 명시 (${task.safetyGearProvided !== false ? '기업 제공' : '사전 협의'})`,
+          },
+          { id: 'onsite4', label: '[현장 필수] 제품 파손·분실 책임 기준 사전 합의 (과도한 전액 배상 전가 금지)' },
+        ]
+      : [];
+
+  const inspectionItems = [...baseInspectionItems, ...onsiteChecklistItems];
 
   const totalRecentHours = assignedMembers.reduce(
     (sum, m) => sum + m.talent.recentHoursWithDemoCompany,
@@ -162,6 +184,22 @@ export const ContractView: React.FC<ContractViewProps> = ({
           <div>
             <p className="font-bold">계약 내용 변경 감지 · 기존 서명 자동 무효화</p>
             <p className="mt-0.5">{contractState.invalidatedNotice}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Onsite Worker vs Independent Warning */}
+      {task.workMode === '현장 방문' && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-start gap-2.5 text-xs text-amber-950">
+          <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">
+              현장 방문 업무 안내 ({task.workRegion ?? '지정 작업장'} · {task.category})
+            </p>
+            <p className="leading-relaxed">
+              현장 방문 업무 안내: 지정 장소·시각 작업 특성상 근로형(시간제 근로계약)에 가까울 수 있으므로 아래
+              계약 실질 판단 문항(4문항)과 현장 안전·파손 책임 점검 항목을 꼭 확인하세요.
+            </p>
           </div>
         </div>
       )}
@@ -463,6 +501,14 @@ export const ContractView: React.FC<ContractViewProps> = ({
               {contractType === 'part_time' ? '시간제 근로계약(가안)' : '독립 과업 위탁계약(가안)'}
             </p>
             <p className="text-slate-600 mt-0.5">{task.title}</p>
+            <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+              <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+              {task.workMode === '현장 방문' && (
+                <span className="text-[11px] font-semibold text-slate-600">
+                  ({task.workRegion ?? '김해·창원'} 작업장)
+                </span>
+              )}
+            </div>
           </div>
           <div>
             <p className="text-slate-500">작업 기간 · 마감</p>

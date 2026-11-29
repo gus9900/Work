@@ -1,4 +1,4 @@
-import { MenuId, UserMode } from '../types/iljogak';
+import { MenuId, TaskCategory, UserMode } from '../types/iljogak';
 
 export interface VoiceCommandRule {
   id: string;
@@ -7,6 +7,7 @@ export interface VoiceCommandRule {
   requiredMode?: UserMode;
   actionType: 'navigate' | 'open_menu' | 'set_tomorrow_3pm_deadline';
   targetMenu?: MenuId;
+  filterCategory?: TaskCategory;
 }
 
 // JSON 상수로 분리된 음성 명령 키워드 사전 (화면 이동 및 입력 보조 전용 · 결제/계약/서명/삭제 미지원)
@@ -23,6 +24,24 @@ export const VOICE_COMMAND_DICTIONARY: VoiceCommandRule[] = [
     phrases: ['메뉴 열어줘', '메뉴 열어', '메뉴 보기', '전체 메뉴'],
     understoodLabel: '내비게이션 메뉴 패널 열기',
     actionType: 'open_menu',
+  },
+  {
+    id: 'vc-store-pack',
+    phrases: ['포장 업무 보여줘', '포장 업무', '포장 상품'],
+    understoodLabel: '업무 상품 스토어 · 포장 필터 열기',
+    requiredMode: 'company',
+    actionType: 'navigate',
+    targetMenu: 'store',
+    filterCategory: '포장',
+  },
+  {
+    id: 'vc-store-inspect',
+    phrases: ['제품 검수 업무 보여줘', '제품 검수 보여줘', '검수 업무 보여줘', '검수 업무'],
+    understoodLabel: '업무 상품 스토어 · 제품 검수 필터 열기',
+    requiredMode: 'company',
+    actionType: 'navigate',
+    targetMenu: 'store',
+    filterCategory: '제품 검수',
   },
   {
     id: 'vc-reg',
@@ -122,6 +141,6 @@ export function parseKoreanVoiceCommand(transcript: string): VoiceParseResult {
 
   return {
     matched: false,
-    message: `지원되지 않는 음성 명령입니다 ("${normalized}"). 예: "매칭 결과 보여줘", "인재 평판", "내일 오후 3시 마감으로 바꿔줘"`,
+    message: `지원되지 않는 음성 명령입니다 ("${normalized}"). 예: "포장 업무 보여줘", "제품 검수 업무 보여줘", "매칭 결과 보여줘"`,
   };
 }

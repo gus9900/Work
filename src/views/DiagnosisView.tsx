@@ -8,7 +8,13 @@ interface DiagnosisViewProps {
 }
 
 type IndustryType = '제조 소기업' | '온라인 판매' | '행사·서비스';
-type RepeatTaskType = '제품 자료·규격 정리' | '홍보 이미지·문구' | '상품 등록·CS 집계' | '핵심 공정·대면 영업';
+type RepeatTaskType =
+  | '제품 자료·규격 정리'
+  | '홍보 이미지·문구'
+  | '상품 정보 정리·등록'
+  | '제품 포장'
+  | '제품 검수'
+  | '핵심 공정·대면 영업';
 type MonthlyVolume = '월 5건 이하 (단발)' | '월 6~15건 (반복)' | '월 16건 이상 (상시)';
 type StaffStatus = '전담 인력 없음 (대표·현장 겸직)' | '일부 인력 있으나 과부하' | '내부 전담 인력 충분';
 type DataSensitivity = '공개 자료 (카탈로그·웹 정보)' | '내부·개인정보 포함 (마스킹 가능)' | '기밀·핵심 설계도면·원가';
@@ -25,12 +31,36 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
   const [dataType, setDataType] = useState<DataSensitivity>('공개 자료 (카탈로그·웹 정보)');
   const [deadline, setDeadline] = useState<DesiredDeadline>('당일 마감 (8시간 내)');
 
-  const applyPreset = (type: 'external' | 'internal') => {
+  const findProductByRepeatTask = (rt: RepeatTaskType): TaskProduct => {
+    if (rt === '홍보 이미지·문구') {
+      return products.find((p) => p.id === 'prod-promo-img') ?? products[0];
+    }
+    if (rt === '상품 정보 정리·등록') {
+      return products.find((p) => p.id === 'prod-mall-reg') ?? products[0];
+    }
+    if (rt === '제품 포장' || rt === '제품 검수') {
+      return (
+        products.find((p) => p.id === 'prod-pack-inspect-bundle') ??
+        products.find((p) => p.category === '포장' || p.category === '제품 검수') ??
+        products[0]
+      );
+    }
+    return products[0];
+  };
+
+  const applyPreset = (type: 'external' | 'pack' | 'internal') => {
     if (type === 'external') {
       setIndustry('제조 소기업');
       setRepeatTask('제품 자료·규격 정리');
       setVolume('월 6~15건 (반복)');
       setStaff('전담 인력 없음 (대표·현장 겸직)');
+      setDataType('공개 자료 (카탈로그·웹 정보)');
+      setDeadline('당일 마감 (8시간 내)');
+    } else if (type === 'pack') {
+      setIndustry('온라인 판매');
+      setRepeatTask('제품 포장');
+      setVolume('월 6~15건 (반복)');
+      setStaff('일부 인력 있으나 과부하');
       setDataType('공개 자료 (카탈로그·웹 정보)');
       setDeadline('당일 마감 (8시간 내)');
     } else {
@@ -47,6 +77,7 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
   let verdict: '외부 위탁 적합' | '부분 적합' | '내부 처리 권장' = '외부 위탁 적합';
   let reasons: string[] = [];
   let recommendedProduct: TaskProduct | null = products[0];
+  const isOnsitePackInspect = repeatTask === '제품 포장' || repeatTask === '제품 검수';
 
   if (
     dataType === '기밀·핵심 설계도면·원가' ||
@@ -58,39 +89,42 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
     recommendedProduct = null;
     reasons = [
       dataType === '기밀·핵심 설계도면·원가'
-        ? '기밀·설계도면·원가 자료는 외부 반출 시 보안 리스크가 커 제외 등급에 해당합니다.'
+        ? '기밀·설계도면·원가·미공개 시제품은 외부 반출 및 노출 시 보안 리스크가 커 제외 등급에 해당합니다.'
         : '현재 업무 성격상 외부 전달·검수 커뮤니케이션 비용이 직접 처리 시간보다 크게 발생합니다.',
       staff === '내부 전담 인력 충분'
         ? '내부 가용 인력이 확보되어 있어 추가 외주 수수료 없이 내부 배정이 더 경제적입니다.'
-        : '초긴급 마감(2시간 내) 또는 현장 밀착 업무는 외부 시간 조합보다 내부 즉시 대응이 효율적입니다.',
+        : '초긴급 마감(2시간 내) 또는 핵심 공정·대면 영업은 외부 시간 조합보다 내부 즉시 대응이 효율적입니다.',
       '일조각은 무리한 외부 위탁을 권하지 않으며, 해당 업무는 내부 배정을 권장합니다.',
     ];
   } else if (
     dataType === '내부·개인정보 포함 (마스킹 가능)' ||
-    volume === '월 16건 이상 (상시)'
+    volume === '월 16건 이상 (상시)' ||
+    isOnsitePackInspect
   ) {
-    verdict = '부분 적합';
-    recommendedProduct =
-      repeatTask === '상품 등록·CS 집계'
-        ? products[2]
-        : repeatTask === '홍보 이미지·문구'
-          ? products[1]
-          : products[3];
-    reasons = [
-      '업무 자체는 표준화가 가능하나, 자료에 식별정보가 포함되거나 상시 물량에 가까워 사전 점검이 필요합니다.',
-      '외부 위탁 전 불필요한 개인정보·원가 항목을 제거한 뒤 비식별 시트만 전달해야 합니다.',
-      volume === '월 16건 이상 (상시)'
-        ? '상시 반복 물량은 단기 위탁과 병행해 장기 시간제 채용 전환도 함께 검토하시길 권장합니다.'
-        : '전담 인력 공백 구간에만 부분 위탁해 내부 담당자의 본업 지연을 줄일 수 있습니다.',
-    ];
+    verdict = isOnsitePackInspect && volume !== '월 16건 이상 (상시)' && dataType === '공개 자료 (카탈로그·웹 정보)'
+      ? '외부 위탁 적합'
+      : '부분 적합';
+    recommendedProduct = findProductByRepeatTask(repeatTask);
+    if (isOnsitePackInspect) {
+      reasons = [
+        '출고 전 소량 포장·외관 육안 검수는 지역(김해·창원) 현장 방문 인력의 시간 조합(포장 4h + 교차 검수 2h)으로 처리 가능합니다.',
+        '작업 장소(시·군), 작업 환경, 안전수칙, 포장재 제공 주체 및 검수 기준표를 사전에 명시해야 안전하게 운영됩니다.',
+        volume === '월 16건 이상 (상시)'
+          ? '상시 출고 물량은 단기 현장 지원과 병행해 정식 시간제 채용 전환도 함께 검토하시길 권장합니다.'
+          : '최종 출고 승인 및 제품 품질 책임은 기업에 있으므로, 교차 검수 묶음 상품을 권장합니다.',
+      ];
+    } else {
+      reasons = [
+        '업무 자체는 표준화가 가능하나, 자료에 식별정보가 포함되거나 상시 물량에 가까워 사전 점검이 필요합니다.',
+        '외부 위탁 전 불필요한 개인정보·원가 항목을 제거한 뒤 비식별 시트만 전달해야 합니다.',
+        volume === '월 16건 이상 (상시)'
+          ? '상시 반복 물량은 단기 위탁과 병행해 장기 시간제 채용 전환도 함께 검토하시길 권장합니다.'
+          : '전담 인력 공백 구간에만 부분 위탁해 내부 담당자의 본업 지연을 줄일 수 있습니다.',
+      ];
+    }
   } else {
     verdict = '외부 위탁 적합';
-    recommendedProduct =
-      repeatTask === '홍보 이미지·문구'
-        ? products[1]
-        : repeatTask === '상품 등록·CS 집계'
-          ? products[2]
-          : products[0];
+    recommendedProduct = findProductByRepeatTask(repeatTask);
     reasons = [
       '공개 자료 기반의 표준화된 반복 업무로, 쪼개진 시간 조합(예: 3h+3h+2h)으로 당일 완결이 가능합니다.',
       '전담 인력이 없는 상태에서 대표·현장 인력이 직접 처리할 때 발생하는 본업 지연 비용을 줄일 수 있습니다.',
@@ -113,14 +147,21 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
             onClick={() => applyPreset('external')}
             className="px-3.5 py-2 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038] whitespace-nowrap"
           >
-            적합 사례 채우기
+            사무 적합 사례
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset('pack')}
+            className="px-3.5 py-2 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#5B49E0] whitespace-nowrap"
+          >
+            포장·검수 사례
           </button>
           <button
             type="button"
             onClick={() => applyPreset('internal')}
             className="px-3.5 py-2 rounded-xl bg-[#F7F7FC] hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-[#1F2038] whitespace-nowrap"
           >
-            내부 권장 사례 보기
+            내부 권장 사례
           </button>
         </div>
       </div>
@@ -151,9 +192,11 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
                 onChange={(e) => setRepeatTask(e.target.value as RepeatTaskType)}
                 className="w-full rounded-xl border border-slate-200 bg-[#F7F7FC] px-3.5 py-2.5 text-sm font-medium text-[#1F2038]"
               >
-                <option value="제품 자료·규격 정리">제품 자료·규격 정리</option>
-                <option value="홍보 이미지·문구">홍보 이미지·문구</option>
-                <option value="상품 등록·CS 집계">상품 등록·CS 집계</option>
+                <option value="제품 자료·규격 정리">제품 자료·규격 정리 (사무·자료)</option>
+                <option value="홍보 이미지·문구">홍보 이미지·문구 (홍보)</option>
+                <option value="상품 정보 정리·등록">상품 정보 정리·등록 (온라인 판매)</option>
+                <option value="제품 포장">제품 포장 (현장 방문)</option>
+                <option value="제품 검수">제품 검수 (현장 방문)</option>
                 <option value="핵심 공정·대면 영업">핵심 공정·대면 영업</option>
               </select>
             </div>
@@ -274,10 +317,16 @@ export const DiagnosisView: React.FC<DiagnosisViewProps> = ({
           {recommendedProduct ? (
             <div className="p-4 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
               <div className="flex items-center justify-between text-xs text-slate-500">
-                <span>추천 업무 상품</span>
+                <span>추천 업무 상품 ({recommendedProduct.workMode})</span>
                 <span>{recommendedProduct.requiredHours}인시</span>
               </div>
               <p className="text-base font-bold text-[#1F2038]">{recommendedProduct.title}</p>
+              {(recommendedProduct.category === '포장' ||
+                recommendedProduct.category === '제품 검수') && (
+                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 leading-relaxed">
+                  ※ 현장 방문 업무입니다. 안전수칙·포장재/검수 기준표를 사전 준비해 주세요. 최종 품질 책임은 기업에 있습니다.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => onSelectRecommendedProduct(recommendedProduct!)}

@@ -16,8 +16,8 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
         </h2>
         <p className="text-sm text-slate-600 leading-relaxed max-w-3xl">
           일조각은 채용 공고를 올리고 지원자를 기다리는 구인 플랫폼이 아닙니다. 김해·창원 제조 소기업과 온라인
-          판매 기업에서 반복적으로 발생하는 단기 업무 공백을 표준 업무 단위로 나누고, 검증된 지역 인력의 가용
-          시간을 조합해 해결하는 <strong>제안 모델</strong>입니다.
+          판매 기업에서 반복적으로 발생하는 원격 업무(사무·자료, 홍보, 온라인 판매) 및 현장 방문 업무(포장, 제품 검수)
+          공백을 표준 업무 단위로 나누고, 검증된 지역 인력의 가용 시간을 조합해 해결하는 <strong>제안 모델</strong>입니다.
         </p>
       </section>
 
@@ -42,7 +42,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
             <p className="text-xs font-semibold text-slate-500">사업체당 평균 종사자 수</p>
             <p className="text-4xl font-bold text-[#1F2038]">2.96명</p>
             <p className="text-xs text-slate-600 leading-relaxed">
-              소수 인력이 생산·납품·영업을 겸직해 문서·자료 정리 공백이 잦습니다.
+              소수 인력이 생산·납품·영업을 겸직해 문서 정리 및 출고 포장·검수 공백이 잦습니다.
             </p>
           </div>
 
@@ -65,7 +65,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>1. 업무 단위 등록</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              사람이 아니라 업무(범위·분량·1인시~40인시·날짜 기반 마감·예산·완료 조건)를 단위로 등록합니다.
+              사람이 아니라 업무(범위·분량·1인시~40인시·날짜 기반 마감·예산·완료 조건·원격/현장 방문)를 단위로 등록합니다.
             </p>
           </div>
 
@@ -75,7 +75,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>2. 부족 시간 조합</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              8인시 업무를 여러 인재의 시간(3h+3h+2h)으로 연결하며, 1인시 소규모 업무는 단독 1명 매칭으로 처리합니다.
+              8인시 업무를 여러 인재의 시간(3h+3h+2h)으로 연결하며, 포장(4h)+별도 검수(2h) 교차 검증 및 1인시 단독 매칭도 지원합니다.
             </p>
           </div>
 
@@ -85,7 +85,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>3. 매칭 이후까지 관리</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              중간 제출, 수정 요청, 완료 조건 검수, 정산, 불참 시 대체 후보 추천까지 일괄 지원합니다.
+              중간 제출, 수정 요청, 현장 체크인·아웃, 불량 분류·완료 조건 검수, 정산, 불참 시 대체 후보 추천까지 일괄 지원합니다.
             </p>
           </div>
 
@@ -95,7 +95,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>4. 안전장치 내장</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              고용24 인증, 직무별 역량 레벨(Lv.1~5), 자료 위험도 분류, 근로조건 점검, 전자서명, 내부 인력 대비 총비용 비교를 제공합니다.
+              고용24 인증, 직무별 역량 레벨(Lv.1~5), 자료·시제품 노출 분류, 현장 안전수칙·전자서명, 내부 인력 대비 총비용 비교를 제공합니다.
             </p>
           </div>
 
@@ -105,7 +105,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               <span>5. 업무 유형별 평판 (제안 모델)</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              단순 별점 평균이 아니라 "내 업무와 비슷한 일에서의 평가"를 보여주고, AI가 악의적 리뷰를 걸러 장점(초록)·주의(주황) 요약과 근거 원문을 함께 제공합니다.
+              단순 별점 평균이 아니라 "내 업무와 비슷한 일(예: 제품 포장↔제품 검수 계열)에서의 평가"를 보여주고, AI가 악의적 리뷰·일방적 배상 전가를 걸러 요약합니다.
             </p>
           </div>
         </div>
@@ -132,7 +132,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
 
         <div className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-[#1F2038]">핵심 검증 지표 (실증 예정)</h3>
+            <h3 className="text-base font-bold text-[#1F2038]">핵심 검증 지표 (실증 예정 · 14종)</h3>
             <span className="text-xs text-slate-500">시범 운영 평가 기준</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -149,6 +149,8 @@ export const GuideView: React.FC<GuideViewProps> = ({ onNavigate }) => {
               '리뷰 이의 제기 처리 시간',
               '전자서명 완료율',
               '레벨 기준 타당성',
+              '포장·검수 업무의 불량·재작업 발생률',
+              '현장 업무 안전사고 건수',
             ].map((metric) => (
               <div
                 key={metric}

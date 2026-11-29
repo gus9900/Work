@@ -28,9 +28,25 @@ export type MenuId = CompanyMenuId | TalentMenuId;
 
 export type UserMode = 'company' | 'talent';
 
-export type TaskCategory = '사무' | '홍보' | '온라인 판매';
+export type TaskCategory = '사무·자료' | '홍보' | '온라인 판매' | '포장' | '제품 검수';
 
-export type TaskWorkType = '자료 정리' | '데이터 입력' | '홍보 이미지' | '상품 등록';
+export type TaskWorkType =
+  | '자료 정리'
+  | '데이터 입력'
+  | '홍보 이미지'
+  | '상품 정보 정리·등록'
+  | '제품 포장'
+  | '제품 검수';
+
+export type WorkMode = '원격' | '현장 방문';
+
+export type VisitRegion = '김해' | '창원' | '양산';
+
+export type OnsiteProductHandling = '일반' | '파손 주의' | '식품·위생 관련';
+
+export type PackingMaterialOwner = '기업 제공' | '별도 협의';
+
+export type DefectRecordMethod = '사진 첨부' | '체크 기록';
 
 export type DataSecurityType = 'public' | 'internal_pii' | 'confidential';
 
@@ -67,6 +83,8 @@ export interface TaskProduct {
   title: string;
   category: TaskCategory;
   taskType: TaskWorkType;
+  workMode: WorkMode;
+  isPackInspectBundle?: boolean;
   shortDesc: string;
   scopeTemplate: string;
   requiredHours: number;
@@ -78,6 +96,7 @@ export interface TaskProduct {
   defaultDeadlineHour: number;
   defaultChecklist: string[];
   featuredOnDashboard?: boolean;
+  onsiteSafetyNotice?: string;
 }
 
 export interface TimeWindow {
@@ -89,7 +108,9 @@ export interface TimeWindow {
 export interface Talent {
   id: string;
   alias: string;
-  region: '김해' | '창원' | '양산';
+  region: VisitRegion;
+  workModes: WorkMode[];
+  visitRegions: VisitRegion[];
   skills: string[];
   skillDetails: TalentSkillDetail[];
   availableHoursByDayOfWeek: Record<number, number[]>; // 0=Sun..6=Sat -> start hours [9, 10, ...]
@@ -103,7 +124,15 @@ export interface Talent {
   work24CourseName?: string;
   work24Hours?: number;
   work24CompletedDate?: string;
-  roleSpecialty: '자료 수집' | '자료 편집' | '검수·통합' | '콘텐츠 제작' | '상품 등록';
+  roleSpecialty:
+    | '자료 수집'
+    | '자료 편집'
+    | '검수·통합'
+    | '콘텐츠 제작'
+    | '상품 등록'
+    | '제품 포장'
+    | '포장 보조'
+    | '제품 검수';
   recentHoursWithDemoCompany: number;
   recentContractsWithDemoCompany: number;
   isNewNoReviews?: boolean;
@@ -129,6 +158,8 @@ export interface TaskRequest {
   title: string;
   category: TaskCategory;
   taskType: TaskWorkType;
+  workMode: WorkMode;
+  isPackInspectBundle?: boolean;
   scope: string;
   requiredHours: number;
   deadlineDate: string; // YYYY-MM-DD
@@ -147,6 +178,20 @@ export interface TaskRequest {
     deidentify: boolean;
     accessControl: boolean;
   };
+  // 현장 방문 및 포장·검수 전용 입력 항목
+  workRegion?: VisitRegion;
+  onsiteLocationDetail?: string;
+  workEnvironment?: string;
+  safetyGearProvided?: boolean;
+  productHandling?: OnsiteProductHandling;
+  packagingQuantity?: number;
+  packagingGuideFileName?: string;
+  packingMaterialOwner?: PackingMaterialOwner;
+  inspectionQuantity?: number;
+  inspectionCriteriaText?: string;
+  defectRuleText?: string;
+  defectRecordMethod?: DefectRecordMethod;
+  isUnreleasedPrototypePhysical?: boolean;
 }
 
 export type ReviewModerationStatus =
@@ -155,12 +200,28 @@ export type ReviewModerationStatus =
   | 'held'
   | 'under_review';
 
+export interface PackagingCriteriaScores {
+  condition: number;
+  specCompliance: number;
+  labelAccuracy: number;
+  speed: number;
+}
+
+export interface InspectionCriteriaScores {
+  defectDetection: number;
+  criteriaCompliance: number;
+  recordAccuracy: number;
+  alertSpeed: number;
+}
+
 export interface ReviewCriteriaScores {
   accuracy: number;
   punctuality: number;
   communication: number;
   revision: number;
   completeness: number;
+  packaging?: PackagingCriteriaScores;
+  inspection?: InspectionCriteriaScores;
 }
 
 export interface TalentReview {
@@ -174,6 +235,7 @@ export interface TalentReview {
   originalComment?: string;
   createdAt: string;
   completedVerified: boolean;
+  evidenceSubmitted?: boolean;
   wouldRehire: boolean;
   status: ReviewModerationStatus;
   moderationReason?: string;
@@ -191,6 +253,7 @@ export interface CompanyReview {
   clarity: number;
   paymentSpeed: number;
   scopeCompliance: number;
+  safetyGuidance?: number;
   comment: string;
   createdAt: string;
 }
@@ -216,6 +279,7 @@ export interface AssignedMember {
   similarTypeAvgRating: number | null;
   similarTypeCount: number;
   aiSummaryOneLiner: string;
+  relatedTypeExperience?: string;
 }
 
 export interface ExcludedCandidate {
@@ -293,6 +357,9 @@ export interface OfferedTaskItem {
   id: string;
   companyRegion: string;
   title: string;
+  taskType: TaskWorkType;
+  workMode: WorkMode;
+  workRegion?: string;
   role: string;
   timeWindow: string;
   hours: number;

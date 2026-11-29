@@ -9,6 +9,10 @@ import {
   Clock,
   Receipt,
   FileSignature,
+  MapPin,
+  Package,
+  ClipboardCheck,
+  Upload,
 } from 'lucide-react';
 import {
   AssignedMember,
@@ -21,7 +25,7 @@ import {
 } from '../types/iljogak';
 import { formatShortDateKR } from '../data/mockData';
 import { findReplacementCandidates, getTalentHoursForDate } from '../utils/matchingEngine';
-import { formatKRW, SkillLevelBadge } from '../components/CommonUI';
+import { formatKRW, SkillLevelBadge, TaskTypeBadge } from '../components/CommonUI';
 
 interface ManagementViewProps {
   task: TaskRequest;
@@ -75,14 +79,36 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   } | null>(null);
   const [absenceResolvedMessage, setAbsenceResolvedMessage] = useState<string | null>(null);
 
+  // Inspection defect surge simulation state
+  const [defectAlertOpen, setDefectAlertOpen] = useState(false);
+  const [defectResolvedMessage, setDefectResolvedMessage] = useState<string | null>(null);
+
+  // Onsite check-in/out & Packaging / Inspection execution state
+  const [onsiteCheckStatus, setOnsiteCheckStatus] = useState<'none' | 'checked_in' | 'checked_out'>('none');
+  const [checkInTime, setCheckInTime] = useState<string | null>(null);
+  const [checkOutTime, setCheckOutTime] = useState<string | null>(null);
+  const [packedCount, setPackedCount] = useState<number>(task.packagingQuantity ?? 120);
+  const [packProofFileName, setPackProofFileName] = useState<string>('');
+  const [inspectGood, setInspectGood] = useState<number>(112);
+  const [inspectDefect, setInspectDefect] = useState<number>(5);
+  const [inspectHold, setInspectHold] = useState<number>(3);
+  const [inspectIssueMemo, setInspectIssueMemo] = useState<string>('모서리 스크래치 3건, 바코드 인쇄 흐림 2건 분리 보관');
+
   // Closure security checks (§5-9)
   const [closureRevoked, setClosureRevoked] = useState(false);
   const [closureDeleted, setClosureDeleted] = useState(false);
+  const [closureOnsitePhotoDeleted, setClosureOnsitePhotoDeleted] = useState(false);
 
   // Dispute state
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState('');
   const [disputeStatus, setDisputeStatus] = useState<'none' | 'reviewing'>('none');
+
+  const isOnsiteTask = task.workMode === '현장 방문';
+  const showPackagingPanel =
+    task.category === '포장' || Boolean(task.isPackInspectBundle);
+  const showInspectionPanel =
+    task.category === '제품 검수' || Boolean(task.isPackInspectBundle);
 
   const triggerAbsenceSimulation = () => {
     const targetMember = assignedMembers[1] ?? assignedMembers[0];
@@ -105,6 +131,36 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
     setAbsenceResolvedMessage(null);
   };
 
+  const triggerDefectSimulation = () => {
+    setDefectAlertOpen(true);
+    setDefectResolvedMessage(null);
+  };
+
+  const resolveDefectSimulation = (action: 'add_inspect_2h' | 'extend_deadline') => {
+    const inspectorAlias =
+      assignedMembers.find((m) => m.assignedRole.includes('검수'))?.talent.alias ??
+      assignedMembers[assignedMembers.length - 1]?.talent.alias ??
+      '검수 담당 인재';
+    if (action === 'add_inspect_2h') {
+      onAddRevision(
+        inspectorAlias,
+        '[기업 승인] 검수 중 불량률 기준 초과 감지에 따라 정밀 재검수 2시간 추가 배정 확정'
+      );
+      setDefectResolvedMessage(
+        '기업 승인으로 정밀 재검수 2시간 추가 배정이 확정되어 수정 요청 이력 및 정산 예정에 반영되었습니다.'
+      );
+    } else {
+      onAddRevision(
+        inspectorAlias,
+        '[기업 승인] 불량 다수 발견에 따른 작업 범위 조정(불량 분리·대체품 선별) 및 마감 시간 연장 합의 완료'
+      );
+      setDefectResolvedMessage(
+        '기업 승인으로 불량 선별 범위 조정 및 마감 시간 연장이 확정되어 이력에 기록되었습니다.'
+      );
+    }
+    setDefectAlertOpen(false);
+  };
+
   const approveReplacement = () => {
     if (!absenceAlert) return;
     const chosen = absenceAlert.candidates.find((c) => c.id === absenceAlert.selectedCandidateId);
@@ -125,29 +181,60 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
     setNewRevNote('');
   };
 
+  const handleOnsiteCheckToggle = () => {
+    const nowStr = new Date().toLocaleTimeString('ko-KR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    if (onsiteCheckStatus === 'none') {
+      setOnsiteCheckStatus('checked_in');
+      setCheckInTime(nowStr);
+    } else if (onsiteCheckStatus === 'checked_in') {
+      setOnsiteCheckStatus('checked_out');
+      setCheckOutTime(nowStr);
+    } else {
+      setOnsiteCheckStatus('none');
+      setCheckInTime(null);
+      setCheckOutTime(null);
+    }
+  };
+
   const totalTalentPay = assignedMembers.reduce((s, m) => s + m.estimatedPay, 0);
   const platformFee = task.pricingPlan === 'per_case' ? 25000 : 18000;
   const allChecklistDone = task.checklist.every((c) => c.checked);
 
   return (
     <div className="space-y-6">
-      {/* Header + Simulation Trigger */}
+      {/* Header + Simulation Triggers */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#1F2038]">매칭 이후 업무 관리 및 정산</h2>
-          <p className="text-sm text-slate-600 mt-1">
-            중간 제출, 수정 요청, 완료 조건 검수, 불참 발생 시 대체 후보 추천까지 한 화면에서 관리합니다.
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-bold text-[#1F2038]">매칭 이후 업무 관리 및 정산</h2>
+            <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+          </div>
+          <p className="text-sm text-slate-600">
+            중간 제출, 수정 요청, 완료 조건 검수, 불참·불량 이상 발생 시 대응까지 한 화면에서 관리합니다.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={triggerAbsenceSimulation}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap self-start lg:self-auto"
-        >
-          <UserMinus className="w-4 h-4" />
-          <span>인력 불참 발생 (시뮬레이션)</span>
-        </button>
+        <div className="flex flex-wrap gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={triggerDefectSimulation}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#1F2038] hover:bg-[#5B49E0] text-white text-xs font-bold transition-colors whitespace-nowrap"
+          >
+            <ClipboardCheck className="w-4 h-4 text-[#D9F98F]" />
+            <span>검수 중 불량 다수 발견 (시뮬레이션)</span>
+          </button>
+          <button
+            type="button"
+            onClick={triggerAbsenceSimulation}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors whitespace-nowrap"
+          >
+            <UserMinus className="w-4 h-4" />
+            <span>인력 불참 발생 (시뮬레이션)</span>
+          </button>
+        </div>
       </div>
 
       {/* Electronic Signature Status Strip */}
@@ -289,6 +376,202 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           <span>{absenceResolvedMessage}</span>
         </div>
+      )}
+
+      {/* Inspection Defect Surge Alert Panel */}
+      {defectAlertOpen && (
+        <section className="rounded-2xl bg-amber-50 border border-amber-300 p-6 space-y-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-amber-950 text-base font-bold">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>[이상 보고 접수] 불량률 기준 초과 감지 · 추가 대응 필요</span>
+            </div>
+            <p className="text-xs text-amber-900 leading-relaxed">
+              현장 검수 결과 허용 불량 기준을 초과하여 <strong>이상 보고</strong>가 접수되었습니다. 추가 검수 시간 배정 또는
+              범위 조정·마감 연장은 기업 담당자 승인 후 확정되며, 최종 품질 판단과 책임은 기업에 있습니다.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => resolveDefectSimulation('add_inspect_2h')}
+              className="px-4 py-2.5 rounded-xl bg-[#5B49E0] hover:bg-[#4B3AD0] text-white text-xs sm:text-sm font-semibold whitespace-nowrap"
+            >
+              기업 승인: 검수 2시간 추가 배정
+            </button>
+            <button
+              type="button"
+              onClick={() => resolveDefectSimulation('extend_deadline')}
+              className="px-4 py-2.5 rounded-xl bg-[#1F2038] hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold whitespace-nowrap"
+            >
+              범위 조정 후 마감 연장
+            </button>
+            <button
+              type="button"
+              onClick={() => setDefectAlertOpen(false)}
+              className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+            >
+              닫기
+            </button>
+          </div>
+        </section>
+      )}
+
+      {defectResolvedMessage && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-2.5 text-sm text-emerald-900 font-medium">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span>{defectResolvedMessage}</span>
+        </div>
+      )}
+
+      {/* Onsite / Packaging / Inspection Operational Panel */}
+      {(isOnsiteTask || showPackagingPanel || showInspectionPanel) && (
+        <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-[#5B49E0]" />
+              <h3 className="text-base font-bold text-[#1F2038]">
+                현장 방문 · 포장·검수 수행 관리
+              </h3>
+            </div>
+            {isOnsiteTask && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-600 tabular-nums">
+                  {task.workRegion ? `${task.workRegion} 현장` : '현장 방문'}
+                  {checkInTime && ` · 체크인 ${checkInTime}`}
+                  {checkOutTime && ` · 체크아웃 ${checkOutTime}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleOnsiteCheckToggle}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
+                    onsiteCheckStatus === 'none'
+                      ? 'bg-[#5B49E0] text-white hover:bg-[#4B3AD0]'
+                      : onsiteCheckStatus === 'checked_in'
+                        ? 'bg-[#1F2038] text-[#D9F98F] hover:bg-slate-800'
+                        : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  }`}
+                >
+                  {onsiteCheckStatus === 'none'
+                    ? '현장 체크인 (시뮬레이션)'
+                    : onsiteCheckStatus === 'checked_in'
+                      ? '작업 완료 · 현장 체크아웃'
+                      : '체크아웃 완료 (초기화)'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {showPackagingPanel && (
+              <div className="p-4 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#1F2038]">
+                    <Package className="w-4 h-4 text-[#5B49E0]" />
+                    <span>포장 완료 수량 및 증빙 등록 (가상)</span>
+                  </div>
+                  <span className="text-xs font-bold text-[#5B49E0] tabular-nums">
+                    {packedCount} / {task.packagingQuantity ?? 120}개
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-600">포장 완료 수량</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={packedCount}
+                      onChange={(e) => setPackedCount(Number(e.target.value) || 0)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-bold text-[#1F2038] tabular-nums"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-600">
+                      포장 완료 증빙 파일 선택 (가상 · 파일명만 기록)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:border-[#5B49E0] px-3 py-2 font-semibold text-[#1F2038] cursor-pointer truncate">
+                        <Upload className="w-3.5 h-3.5 text-[#5B49E0] shrink-0" />
+                        <span className="truncate">
+                          {packProofFileName || '증빙 파일 선택(가상)'}
+                        </span>
+                        <input
+                          type="file"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) setPackProofFileName(f.name);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </label>
+                </div>
+                {packProofFileName && (
+                  <p className="text-[11px] text-emerald-700 font-semibold">
+                    기록된 증빙 파일명: {packProofFileName} (실제 서버 업로드 없음)
+                  </p>
+                )}
+              </div>
+            )}
+
+            {showInspectionPanel && (
+              <div className="p-4 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#1F2038]">
+                    <ClipboardCheck className="w-4 h-4 text-[#5B49E0]" />
+                    <span>제품 검수 분류 결과표</span>
+                  </div>
+                  <span className="text-xs font-bold text-[#5B49E0] tabular-nums">
+                    합계 {inspectGood + inspectDefect + inspectHold}개
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5 text-xs tabular-nums">
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-emerald-800">양품 (개)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={inspectGood}
+                      onChange={(e) => setInspectGood(Number(e.target.value) || 0)}
+                      className="w-full rounded-xl border border-emerald-200 bg-white px-2.5 py-1.5 font-bold text-emerald-800"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-amber-800">불량 (개)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={inspectDefect}
+                      onChange={(e) => setInspectDefect(Number(e.target.value) || 0)}
+                      className="w-full rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 font-bold text-amber-900"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block font-semibold text-slate-600">보류 (개)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={inspectHold}
+                      onChange={(e) => setInspectHold(Number(e.target.value) || 0)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-bold text-[#1F2038]"
+                    />
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  value={inspectIssueMemo}
+                  onChange={(e) => setInspectIssueMemo(e.target.value)}
+                  placeholder="이상 보고 메모를 입력하세요"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#1F2038]"
+                />
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
       {/* Main 2-Column Workspace */}
@@ -466,6 +749,17 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                 />
                 <span>작업용 임시 원본 자료 삭제 확인 완료</span>
               </label>
+              {isOnsiteTask && (
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={closureOnsitePhotoDeleted}
+                    onChange={(e) => setClosureOnsitePhotoDeleted(e.target.checked)}
+                    className="rounded accent-[#5B49E0]"
+                  />
+                  <span>현장 촬영·작업 증빙 사진 원본 폐기 확인</span>
+                </label>
+              )}
             </div>
 
             <div className="flex flex-col gap-2">

@@ -18,6 +18,8 @@ import {
   BriefcaseBusiness,
   Receipt,
   FileSignature,
+  MapPin,
+  Upload,
 } from 'lucide-react';
 import {
   CompanyReview,
@@ -28,7 +30,11 @@ import {
   Talent,
   TalentMenuId,
   TalentReview,
+  TaskCategory,
   TaskRequest,
+  TaskWorkType,
+  VisitRegion,
+  WorkMode,
 } from '../types/iljogak';
 import {
   addDaysISO,
@@ -37,7 +43,12 @@ import {
   SKILL_LEVEL_CRITERIA,
   TASK_WORK_TYPES,
 } from '../data/mockData';
-import { formatKRW, SecurityGradeIndicator, SkillLevelBadge } from '../components/CommonUI';
+import {
+  formatKRW,
+  SecurityGradeIndicator,
+  SkillLevelBadge,
+  TaskTypeBadge,
+} from '../components/CommonUI';
 import { SignaturePad } from '../components/SignaturePad';
 import { summarizeTalentReputation } from '../utils/reviewFilter';
 
@@ -47,6 +58,7 @@ interface TalentWorkspaceViewProps {
   talents: Talent[];
   onUpdateTalentWeeklyHours: (talentId: string, dayOfWeek: number, hours: number[]) => void;
   onUpdateTalentDateException: (talentId: string, dateStr: string, hours: number[] | null) => void;
+  onUpdateTalentOnsitePrefs: (talentId: string, workModes: WorkMode[], visitRegions: VisitRegion[]) => void;
   offeredTasks: OfferedTaskItem[];
   onRespondOffer: (id: string, status: '수락' | '거절', signatureDataUrl?: string) => void;
   reviews: TalentReview[];
@@ -73,12 +85,23 @@ const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 // Locked assigned task slots for 인재 A (오늘 09:00–12:00 배정됨)
 const LOCKED_SLOTS = new Set(['1-9', '1-10', '1-11']);
 
+const VISIT_REGION_OPTIONS: VisitRegion[] = ['김해', '창원', '양산'];
+
+function workTypeToCategory(tType: TaskWorkType): TaskCategory {
+  if (tType === '홍보 이미지') return '홍보';
+  if (tType === '상품 정보 정리·등록') return '온라인 판매';
+  if (tType === '제품 포장') return '포장';
+  if (tType === '제품 검수') return '제품 검수';
+  return '사무·자료';
+}
+
 export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
   activeTab,
   onNavigate,
   talents,
   onUpdateTalentWeeklyHours,
   onUpdateTalentDateException,
+  onUpdateTalentOnsitePrefs,
   offeredTasks,
   onRespondOffer,
   reviews,
@@ -100,6 +123,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
   const [compClarity, setCompClarity] = useState<number>(5);
   const [compPayment, setCompPayment] = useState<number>(5);
   const [compScope, setCompScope] = useState<number>(5);
+  const [compSafetyGuidance, setCompSafetyGuidance] = useState<number>(5);
   const [compComment, setCompComment] = useState<string>('');
   const [compSubmitted, setCompSubmitted] = useState<boolean>(false);
 
@@ -112,6 +136,8 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
 
   // Active task simulation state
   const [interimSubmitted, setInterimSubmitted] = useState<boolean>(false);
+  const [onsiteCheckedIn, setOnsiteCheckedIn] = useState<boolean>(false);
+  const [talentProofFileName, setTalentProofFileName] = useState<string>('');
 
   const currentTalent = talents.find((t) => t.id === 't-a') ?? talents[0]; // 인재 A
   const newTalent = talents.find((t) => t.id === 't-e') ?? talents[4]; // 인재 E
@@ -243,15 +269,37 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
       id: `crev-${Date.now()}`,
       companyName: '김해 정밀부품 제조 소기업 (가상)',
       authorAlias: activeTalent.alias,
-      taskType: '자료 정리',
+      taskType: task.taskType,
       clarity: compClarity,
       paymentSpeed: compPayment,
       scopeCompliance: compScope,
+      safetyGuidance: task.workMode === '현장 방문' ? compSafetyGuidance : undefined,
       comment: compComment.trim(),
       createdAt: '2026-11-28',
     });
     setCompSubmitted(true);
     setCompComment('');
+  };
+
+  const toggleActiveWorkMode = (mode: WorkMode) => {
+    const exists = activeTalent.workModes.includes(mode);
+    const nextModes = exists
+      ? activeTalent.workModes.filter((m) => m !== mode)
+      : [...activeTalent.workModes, mode];
+    if (nextModes.length === 0) return;
+    const nextRegions =
+      mode === '현장 방문' && !exists && activeTalent.visitRegions.length === 0
+        ? ([activeTalent.region] as VisitRegion[])
+        : activeTalent.visitRegions;
+    onUpdateTalentOnsitePrefs(activeTalent.id, nextModes, nextRegions);
+  };
+
+  const toggleActiveVisitRegion = (region: VisitRegion) => {
+    const exists = activeTalent.visitRegions.includes(region);
+    const nextRegions = exists
+      ? activeTalent.visitRegions.filter((r) => r !== region)
+      : [...activeTalent.visitRegions, region];
+    onUpdateTalentOnsitePrefs(activeTalent.id, activeTalent.workModes, nextRegions);
   };
 
   const pendingOffersCount = offeredTasks.filter((o) => o.status === '대기').length;
@@ -565,6 +613,68 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               <p className="text-sm font-bold text-[#1F2038] mt-1">{activeTalent.skills.join(' · ')}</p>
             </div>
           </section>
+
+          {/* Work Mode & Visit Region Settings (Syncs live with company matching engine) */}
+          <section className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-[#5B49E0]" />
+                <h4 className="text-base font-bold text-[#1F2038]">
+                  가능 수행 방식 및 현장 방문 가능 지역 설정
+                </h4>
+              </div>
+              <span className="text-xs text-slate-500">변경 시 기업용 매칭 후보 필터에 즉시 반영됩니다</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+              <div className="p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-2.5">
+                <p className="font-bold text-[#1F2038]">가능 수행 방식</p>
+                <div className="flex flex-wrap gap-2">
+                  {(['원격', '현장 방문'] as WorkMode[]).map((mode) => {
+                    const active = activeTalent.workModes.includes(mode);
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => toggleActiveWorkMode(mode)}
+                        className={`px-3.5 py-2 rounded-xl font-semibold border transition-colors ${
+                          active
+                            ? 'bg-[#5B49E0] border-[#5B49E0] text-white'
+                            : 'bg-white border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {mode} {active ? '가능' : '미선택'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-2.5">
+                <p className="font-bold text-[#1F2038]">현장 방문 가능 지역 (포장·제품 검수)</p>
+                <div className="flex flex-wrap gap-2">
+                  {VISIT_REGION_OPTIONS.map((reg) => {
+                    const active = activeTalent.visitRegions.includes(reg);
+                    return (
+                      <button
+                        key={reg}
+                        type="button"
+                        disabled={!activeTalent.workModes.includes('현장 방문')}
+                        onClick={() => toggleActiveVisitRegion(reg)}
+                        className={`px-3.5 py-2 rounded-xl font-semibold border transition-colors disabled:opacity-40 ${
+                          active
+                            ? 'bg-[#1F2038] border-[#1F2038] text-[#D9F98F]'
+                            : 'bg-white border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {reg}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       )}
 
@@ -839,10 +949,17 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                   className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs text-slate-500">{offer.companyRegion}</p>
-                      <h4 className="text-sm font-bold text-[#1F2038] mt-0.5">{offer.title}</h4>
-                      <p className="text-xs text-[#5B49E0] font-semibold mt-0.5">{offer.role}</p>
+                    <div className="space-y-1">
+                      <TaskTypeBadge
+                        category={workTypeToCategory(offer.taskType)}
+                        workMode={offer.workMode}
+                        compact
+                      />
+                      <p className="text-xs text-slate-500">
+                        {offer.workRegion ? offer.workRegion : offer.companyRegion}
+                      </p>
+                      <h4 className="text-sm font-bold text-[#1F2038]">{offer.title}</h4>
+                      <p className="text-xs text-[#5B49E0] font-semibold">{offer.role}</p>
                     </div>
                     <SecurityGradeIndicator grade={offer.dataGrade} size="sm" />
                   </div>
@@ -930,15 +1047,49 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
             <h3 className="text-base font-bold text-[#1F2038]">진행 중 업무 현황</h3>
             <span className="text-xs font-semibold text-[#5B49E0]">단계 {managementStage} / 5</span>
           </div>
-          <div className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-3">
+          <div className="p-5 rounded-2xl bg-[#F7F7FC] border border-slate-200 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs text-slate-500">김해 제조 소기업 (가상)</p>
-                <h4 className="text-base font-bold text-[#1F2038] mt-0.5">{task.title}</h4>
+              <div className="space-y-1">
+                <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
+                <p className="text-xs text-slate-500">
+                  {task.workMode === '현장 방문'
+                    ? `${task.workRegion ?? '김해'} 현장 · ${task.onsiteLocationDetail ?? '상세 주소 계약 확정 후 공개'}`
+                    : '김해 제조 소기업 (가상)'}
+                </p>
+                <h4 className="text-base font-bold text-[#1F2038]">{task.title}</h4>
               </div>
               <SecurityGradeIndicator grade={task.dataType === 'public' ? '허용' : task.dataType === 'internal_pii' ? '조건부' : '제외'} />
             </div>
             <p className="text-xs text-slate-600">{task.scope}</p>
+
+            {task.workMode === '현장 방문' && (
+              <div className="p-3.5 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setOnsiteCheckedIn((v) => !v)}
+                  className={`px-3.5 py-2 rounded-xl font-bold transition-colors whitespace-nowrap ${
+                    onsiteCheckedIn
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      : 'bg-[#1F2038] text-[#D9F98F]'
+                  }`}
+                >
+                  {onsiteCheckedIn ? '현장 체크인 완료 (클릭 시 해제)' : '현장 도착 체크인 (시뮬레이션)'}
+                </button>
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-[#F7F7FC] hover:border-[#5B49E0] cursor-pointer font-semibold text-[#1F2038]">
+                  <Upload className="w-3.5 h-3.5 text-[#5B49E0]" />
+                  <span>{talentProofFileName ? `기록됨: ${talentProofFileName}` : '작업 증빙 파일 선택(가상)'}</span>
+                  <input
+                    type="file"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) setTalentProofFileName(f.name);
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+
             <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs font-semibold text-[#1F2038] tabular-nums">
                 마감: {formatShortDateKR(task.deadlineDate)} {task.deadlineHour}:00 · 체크리스트{' '}
@@ -1034,11 +1185,11 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
             </div>
           ) : (
             <div className="space-y-5">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tabular-nums">
                 {myTypeAverages.map((item) => (
                   <div key={item.taskType} className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200">
                     <p className="text-xs text-slate-500">{item.taskType}</p>
-                    <p className="text-lg font-bold text-[#1F2038] mt-1">
+                    <p className="text-base font-bold text-[#1F2038] mt-1">
                       {item.avg !== null ? `${item.avg}점 (${item.count}건)` : '평가 없음'}
                     </p>
                   </div>
@@ -1175,7 +1326,7 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
             </div>
           ) : (
             <form onSubmit={handleSubmitCompanyReview} className="space-y-4 text-xs max-w-xl">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <label className="space-y-1">
                   <span className="block font-semibold text-slate-600">지시 명확성</span>
                   <select
@@ -1205,6 +1356,18 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
                   <select
                     value={compScope}
                     onChange={(e) => setCompScope(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-200 bg-[#F7F7FC] px-2.5 py-2 font-semibold"
+                  >
+                    {[5, 4, 3, 2, 1].map((v) => (
+                      <option key={v} value={v}>{v}점</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="block font-semibold text-slate-600">안전수칙 안내</span>
+                  <select
+                    value={compSafetyGuidance}
+                    onChange={(e) => setCompSafetyGuidance(Number(e.target.value))}
                     className="w-full rounded-lg border border-slate-200 bg-[#F7F7FC] px-2.5 py-2 font-semibold"
                   >
                     {[5, 4, 3, 2, 1].map((v) => (
@@ -1293,9 +1456,10 @@ export const TalentWorkspaceView: React.FC<TalentWorkspaceViewProps> = ({
               </p>
               <div className="p-3.5 rounded-xl bg-[#F7F7FC] border border-slate-200 space-y-1">
                 <p className="font-bold text-[#1F2038]">참여 권장 분야 예시 (가상 분류)</p>
-                <p>· 사무: 데이터 정리·문서 작성·기초 회계 실무 과정</p>
+                <p>· 사무·자료: 데이터 정리·문서 작성·기초 회계 실무 과정</p>
                 <p>· 홍보: 디지털 콘텐츠·홍보 문안 편집 과정</p>
                 <p>· 온라인 판매: 이커머스 상품 등록·고객응대 실무 과정</p>
+                <p>· 포장·제품 검수: 스마트 물류 완충 포장, 완제품 품질 육안 검수 실무 과정</p>
               </div>
               <p className="text-[11px] text-slate-500">
                 ※ 고용24 연계 인증(가상 데이터). 실제 연동 시 이용 약관·개인정보 제공 동의·기관 협의가 필요합니다.

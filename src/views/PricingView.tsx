@@ -161,8 +161,10 @@ export const PricingView: React.FC<PricingViewProps> = ({
               <p className="text-2xl font-bold text-[#1F2038] tabular-nums">
                 월 39,000원 <span className="text-sm font-normal text-slate-500">+ 건당 18,000원</span>
               </p>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 월 6건 이상 정기적으로 업무를 맡기는 기업에 유리합니다. (건당 7,000원 절감)
+                <br />
+                예: <strong className="text-[#1F2038]">주 2회 출고 포장·검수 반복 기업</strong> (월 8건 기준 건별 대비 17,000원 절감)
               </p>
               <div className="pt-3 border-t border-slate-200/80 flex items-baseline justify-between">
                 <span className="text-xs text-slate-500">월 {monthlyCount}건 예상 이용료</span>

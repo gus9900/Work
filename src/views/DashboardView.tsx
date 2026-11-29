@@ -11,9 +11,14 @@ import {
   Award,
   Mic,
 } from 'lucide-react';
-import { MenuId, TaskProduct, TaskRequest } from '../types/iljogak';
-import { formatShortDateKR } from '../data/mockData';
-import { formatKRW, SecurityGradeIndicator, SkillLevelBadge } from '../components/CommonUI';
+import { MenuId, TaskCategory, TaskProduct, TaskRequest } from '../types/iljogak';
+import { formatShortDateKR, TASK_TYPE_TAXONOMY } from '../data/mockData';
+import {
+  formatKRW,
+  SecurityGradeIndicator,
+  SkillLevelBadge,
+  TaskTypeBadge,
+} from '../components/CommonUI';
 
 interface DashboardViewProps {
   featuredProducts: TaskProduct[];
@@ -22,6 +27,7 @@ interface DashboardViewProps {
   isAppMode: boolean;
   onOpenVoiceModal: () => void;
   onSelectProduct: (product: TaskProduct) => void;
+  onOpenStoreCategory: (category: TaskCategory) => void;
   onNavigate: (menu: MenuId) => void;
 }
 
@@ -34,6 +40,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   isAppMode,
   onOpenVoiceModal,
   onSelectProduct,
+  onOpenStoreCategory,
   onNavigate,
 }) => {
   const notifications = [
@@ -170,7 +177,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div>
             <h3 className="text-xl font-bold text-[#1F2038]">어떤 업무가 필요하세요?</h3>
             <p className="text-sm text-slate-600 mt-1">
-              김해·창원 소기업에서 반복 공백이 잦은 표준 업무 상품 3종입니다. 선택 시 등록 화면에 자동 입력됩니다.
+              원격(사무·자료, 홍보, 온라인 판매)부터 현장 방문(포장, 제품 검수)까지 5개 유형과 대표 상품 4종입니다.
             </p>
           </div>
           <button
@@ -178,43 +185,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={() => onNavigate('store')}
             className="text-sm font-semibold text-[#5B49E0] hover:underline whitespace-nowrap self-start sm:self-auto"
           >
-            전체 6개 상품 보기 (1인시 소규모 포함) →
+            전체 10개 상품 보기 →
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {/* 5 Category Shortcut Buttons */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {TASK_TYPE_TAXONOMY.map((meta) => (
+            <button
+              key={meta.category}
+              type="button"
+              onClick={() => onOpenStoreCategory(meta.category)}
+              className="p-3.5 rounded-2xl bg-white border border-slate-200/90 hover:border-[#5B49E0] text-left transition-colors space-y-2"
+            >
+              <TaskTypeBadge category={meta.category} workMode={meta.defaultWorkMode} compact />
+              <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                {meta.shortDesc}
+              </p>
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {featuredProducts.map((product) => (
             <article
               key={product.id}
-              className="bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col justify-between gap-5 shadow-xs hover:border-[#8B7FFB] transition-colors"
+              className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col justify-between gap-4 shadow-xs hover:border-[#8B7FFB] transition-colors"
             >
               <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#5B49E0]">
-                    {product.category} · {product.requiredSkills.join(' / ')}
-                  </span>
+                <div className="flex items-start justify-between gap-2">
+                  <TaskTypeBadge category={product.category} workMode={product.workMode} compact />
                   <SecurityGradeIndicator grade={product.securityGrade} size="sm" />
                 </div>
-                <h4 className="text-lg font-bold text-[#1F2038]">{product.title}</h4>
-                <p className="text-sm text-slate-600 leading-relaxed">{product.shortDesc}</p>
-                <div>
+                <h4 className="text-base font-bold text-[#1F2038]">{product.title}</h4>
+                <p className="text-xs text-slate-600 leading-relaxed">{product.shortDesc}</p>
+                <div className="flex flex-wrap items-center gap-1.5">
                   <SkillLevelBadge level={product.minSkillLevel} skillName="요구" compact />
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 space-y-4">
-                <div className="flex items-center justify-between text-sm">
+              <div className="pt-3.5 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-[#1F2038] tabular-nums">
-                    {product.requiredHours}인시 · 보수 별도 견적
+                    {product.requiredHours}인시 · 보수 별도
                   </span>
-                  <span className="text-xs text-slate-500 tabular-nums">
+                  <span className="text-slate-500 tabular-nums">
                     권장 {formatKRW(product.estimatedPay)}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onSelectProduct(product)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#F7F7FC] hover:bg-[#5B49E0] text-[#1F2038] hover:text-white border border-slate-200 hover:border-[#5B49E0] text-sm font-semibold transition-colors whitespace-nowrap"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#F7F7FC] hover:bg-[#5B49E0] text-[#1F2038] hover:text-white border border-slate-200 hover:border-[#5B49E0] text-xs font-semibold transition-colors whitespace-nowrap"
                 >
                   업무 선택 · 견적 확인
                 </button>

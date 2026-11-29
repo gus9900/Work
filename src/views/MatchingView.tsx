@@ -10,6 +10,7 @@ import {
   Info,
   X,
   Calendar,
+  MapPin,
 } from 'lucide-react';
 import {
   AssignedMember,
@@ -22,6 +23,7 @@ import {
   DEFAULT_DEMO_TASK,
   IMPOSSIBLE_DEADLINE_TASK,
   MULTI_DAY_DEMO_TASK,
+  PACK_INSPECT_DEMO_TASK,
   SMALL_1H_DEMO_TASK,
   formatShortDateKR,
 } from '../data/mockData';
@@ -30,7 +32,7 @@ import {
   getTalentSkillLevelForTask,
   runRuleBasedMatching,
 } from '../utils/matchingEngine';
-import { formatKRW, SkillLevelBadge } from '../components/CommonUI';
+import { formatKRW, SkillLevelBadge, TaskTypeBadge } from '../components/CommonUI';
 
 interface MatchingViewProps {
   task: TaskRequest;
@@ -139,6 +141,11 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
     return talents.filter((t) => {
       if (currentIds.includes(t.id)) return false;
       if (!t.work24Certified) return false;
+      if (task.workMode === '현장 방문') {
+        if (!t.workModes.includes('현장 방문')) return false;
+        const reqRegion = task.workRegion ?? '김해';
+        if (!t.visitRegions.includes(reqRegion)) return false;
+      }
       const skillHit = task.requiredSkills.some((s) => t.skills.includes(s));
       const lvlHit = getTalentSkillLevelForTask(t, task) >= task.minSkillLevel;
       const dateHrs = getTalentHoursForDate(t, member.date);
@@ -151,16 +158,16 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
     .map((m) => `${formatShortDateKR(m.date).split('(')[0]} ${m.hours}h`)
     .join(' + ');
 
+  const isPackOrInspect = task.category === '포장' || task.category === '제품 검수';
+
   return (
     <div className="space-y-6">
       {/* Top Scenario Switcher & Title */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#5B49E0]">
             <span>규칙 기반 시간 조합 매칭 결과</span>
-            <span aria-hidden="true">·</span>
-            <span>{task.category}</span>
-            <span aria-hidden="true">·</span>
+            <TaskTypeBadge category={task.category} workMode={task.workMode} compact />
             <span>유사 업무 기준: {task.taskType}</span>
           </div>
           <h2 className="text-xl font-bold text-[#1F2038]">{task.title}</h2>
@@ -168,6 +175,15 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
             <span>필요 역량: {task.requiredSkills.join(' · ')}</span>
             <span aria-hidden="true">·</span>
             <SkillLevelBadge level={task.minSkillLevel} skillName="최소 요구" compact />
+            {task.workMode === '현장 방문' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-[#1F2038]">
+                  <MapPin className="w-3.5 h-3.5 text-[#5B49E0]" />
+                  {task.workRegion ?? '김해'} 현장
+                </span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">
               마감: {formatShortDateKR(task.deadlineDate)} {task.deadlineHour}:00
@@ -180,6 +196,7 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
             type="button"
             onClick={() => onChangeTask({ ...DEFAULT_DEMO_TASK })}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
+              !task.isPackInspectBundle &&
               task.requiredHours === 8 &&
               task.deadlineDate === DEFAULT_DEMO_TASK.deadlineDate &&
               task.deadlineHour >= 17
@@ -188,6 +205,17 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
             }`}
           >
             8인시 당일(18시)
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeTask({ ...PACK_INSPECT_DEMO_TASK })}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
+              task.isPackInspectBundle
+                ? 'bg-[#5B49E0] text-white border-[#5B49E0]'
+                : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
+            }`}
+          >
+            포장+검수 6인시(현장)
           </button>
           <button
             type="button"
@@ -204,7 +232,8 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
             type="button"
             onClick={() => onChangeTask({ ...MULTI_DAY_DEMO_TASK })}
             className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
-              task.deadlineDate !== DEFAULT_DEMO_TASK.deadlineDate
+              !task.isPackInspectBundle &&
+              task.deadlineDate === MULTI_DAY_DEMO_TASK.deadlineDate
                 ? 'bg-[#5B49E0] text-white border-[#5B49E0]'
                 : 'bg-[#F7F7FC] text-[#1F2038] border-slate-200 hover:bg-slate-200'
             }`}
@@ -560,6 +589,24 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
           </span>
         </div>
 
+        {task.isPackInspectBundle && activeMembers.length >= 2 && (
+          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-950">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">교차 검수 구조 적용 (포장 담당 ≠ 최종 검수 담당)</p>
+              <p className="mt-0.5">
+                포장 담당(
+                {activeMembers
+                  .slice(0, activeMembers.length - 1)
+                  .map((m) => m.talent.alias)
+                  .join('·')}
+                )과 별도 인력({activeMembers[activeMembers.length - 1]?.talent.alias})이 최종 검수를 수행하도록
+                조합했습니다.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className={`grid grid-cols-1 ${activeMembers.length === 1 ? 'md:grid-cols-1 max-w-xl' : 'md:grid-cols-3'} gap-5`}>
           {activeMembers.map((member, idx) => (
             <article
@@ -584,9 +631,14 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                   </span>
                 </div>
 
-                {/* Skill Level Indicator (§5-5) */}
-                <div className="flex flex-wrap items-center gap-2">
+                {/* Skill Level Indicator + WorkMode/VisitRegion (§5-5) */}
+                <div className="flex flex-wrap items-center gap-1.5">
                   <SkillLevelBadge level={member.matchedSkillLevel} skillName={task.taskType} />
+                  {member.talent.workModes.includes('현장 방문') && (
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-[#1F2038]">
+                      현장({member.talent.visitRegions.join('·')})
+                    </span>
+                  )}
                 </div>
 
                 {/* Verification Badges */}
@@ -635,6 +687,11 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
                       평판 자세히 보기
                     </button>
                   </div>
+                  {member.relatedTypeExperience && (
+                    <p className="text-[11px] font-semibold text-emerald-800">
+                      관련 유형 경험: {member.relatedTypeExperience}
+                    </p>
+                  )}
                   <p className="text-[11px] text-slate-600 leading-relaxed">
                     AI 한 줄 요약: "{member.aiSummaryOneLiner}"
                   </p>
@@ -787,7 +844,7 @@ export const MatchingView: React.FC<MatchingViewProps> = ({
               <div className="text-[11px] text-slate-600 space-y-1 pt-1 border-t border-slate-200">
                 <p>· 외부 보수+이용료: {formatKRW(totalCost)}</p>
                 <p>
-                  · 교육·검수({formatKRW(analysis.internalCostComparison.externalReviewAndOnboarding)}) + 재작업({formatKRW(analysis.internalCostComparison.externalReworkBuffer)})
+                  · {isPackOrInspect ? '현장 안내·검수' : '교육·검수'}({formatKRW(analysis.internalCostComparison.externalReviewAndOnboarding)}) + {isPackOrInspect ? '재작업·불량 재검수 비용' : '재작업 예비비'}({formatKRW(analysis.internalCostComparison.externalReworkBuffer)})
                 </p>
               </div>
             </div>

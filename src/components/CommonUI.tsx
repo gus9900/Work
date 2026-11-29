@@ -1,6 +1,23 @@
 import React from 'react';
-import { CheckCircle2, AlertTriangle, XOctagon } from 'lucide-react';
-import { DataSecurityType, SecurityGrade, SkillLevelNum } from '../types/iljogak';
+import {
+  CheckCircle2,
+  AlertTriangle,
+  XOctagon,
+  FileSpreadsheet,
+  Megaphone,
+  ShoppingBag,
+  Package,
+  ClipboardCheck,
+  MapPin,
+  Laptop,
+} from 'lucide-react';
+import {
+  DataSecurityType,
+  SecurityGrade,
+  SkillLevelNum,
+  TaskCategory,
+  WorkMode,
+} from '../types/iljogak';
 import { getSkillLevelMeta } from '../data/mockData';
 
 export function formatKRW(amount: number): string {
@@ -41,6 +58,76 @@ export const IljogakLogo: React.FC<{ dark?: boolean }> = ({ dark = true }) => (
     </span>
   </div>
 );
+
+export const TaskTypeBadge: React.FC<{
+  category: TaskCategory;
+  workMode?: WorkMode;
+  compact?: boolean;
+}> = ({ category, workMode, compact = false }) => {
+  const map: Record<
+    TaskCategory,
+    { icon: React.ReactNode; style: string; label: string }
+  > = {
+    '사무·자료': {
+      icon: <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />,
+      style: 'bg-indigo-50 text-[#4B3AD0] border-indigo-200',
+      label: '사무·자료',
+    },
+    홍보: {
+      icon: <Megaphone className="w-3.5 h-3.5 shrink-0" />,
+      style: 'bg-violet-50 text-violet-800 border-violet-200',
+      label: '홍보',
+    },
+    '온라인 판매': {
+      icon: <ShoppingBag className="w-3.5 h-3.5 shrink-0" />,
+      style: 'bg-sky-50 text-sky-800 border-sky-200',
+      label: '온라인 판매',
+    },
+    포장: {
+      icon: <Package className="w-3.5 h-3.5 shrink-0" />,
+      style: 'bg-amber-50 text-amber-900 border-amber-200',
+      label: '포장',
+    },
+    '제품 검수': {
+      icon: <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />,
+      style: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      label: '제품 검수',
+    },
+  };
+
+  const info = map[category];
+
+  return (
+    <span className="inline-flex items-center gap-1.5 flex-wrap">
+      <span
+        className={`inline-flex items-center gap-1 rounded-lg border font-semibold whitespace-nowrap ${
+          compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+        } ${info.style}`}
+      >
+        {info.icon}
+        <span>{info.label}</span>
+      </span>
+      {workMode && (
+        <span
+          className={`inline-flex items-center gap-1 rounded-lg border font-semibold whitespace-nowrap ${
+            compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+          } ${
+            workMode === '현장 방문'
+              ? 'bg-[#1F2038] text-[#D9F98F] border-[#1F2038]'
+              : 'bg-slate-50 text-slate-700 border-slate-200'
+          }`}
+        >
+          {workMode === '현장 방문' ? (
+            <MapPin className="w-3 h-3 shrink-0" />
+          ) : (
+            <Laptop className="w-3 h-3 shrink-0" />
+          )}
+          <span>{workMode}</span>
+        </span>
+      )}
+    </span>
+  );
+};
 
 export const SecurityGradeIndicator: React.FC<{
   grade: SecurityGrade;

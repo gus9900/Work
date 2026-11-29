@@ -79,6 +79,18 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
     revision: 5,
     completeness: 5,
   });
+  const [packSub, setPackSub] = useState({
+    condition: 5,
+    specCompliance: 5,
+    labelAccuracy: 5,
+    speed: 4,
+  });
+  const [inspectSub, setInspectSub] = useState({
+    defectDetection: 5,
+    criteriaCompliance: 5,
+    recordAccuracy: 5,
+    alertSpeed: 5,
+  });
   const [composerComment, setComposerComment] = useState<string>('');
   const [composerRehire, setComposerRehire] = useState<boolean>(true);
   const [composerFeedback, setComposerFeedback] = useState<string | null>(null);
@@ -132,6 +144,48 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       { label: '결과물 완성도', score: Math.round((sum.completeness / n) * 10) / 10 },
     ];
   }, [scopedReviews]);
+
+  const packSubAverages = useMemo(() => {
+    const list = summary.publicReviews.filter((r) => r.taskType === '제품 포장' && r.criteria.packaging);
+    if (list.length === 0) return null;
+    const n = list.length;
+    const tot = list.reduce(
+      (acc, r) => ({
+        condition: acc.condition + (r.criteria.packaging?.condition ?? 0),
+        specCompliance: acc.specCompliance + (r.criteria.packaging?.specCompliance ?? 0),
+        labelAccuracy: acc.labelAccuracy + (r.criteria.packaging?.labelAccuracy ?? 0),
+        speed: acc.speed + (r.criteria.packaging?.speed ?? 0),
+      }),
+      { condition: 0, specCompliance: 0, labelAccuracy: 0, speed: 0 }
+    );
+    return [
+      { label: '포장 상태', score: Math.round((tot.condition / n) * 10) / 10 },
+      { label: '규격 준수', score: Math.round((tot.specCompliance / n) * 10) / 10 },
+      { label: '라벨·송장 정확도', score: Math.round((tot.labelAccuracy / n) * 10) / 10 },
+      { label: '작업 속도', score: Math.round((tot.speed / n) * 10) / 10 },
+    ];
+  }, [summary.publicReviews]);
+
+  const inspectSubAverages = useMemo(() => {
+    const list = summary.publicReviews.filter((r) => r.taskType === '제품 검수' && r.criteria.inspection);
+    if (list.length === 0) return null;
+    const n = list.length;
+    const tot = list.reduce(
+      (acc, r) => ({
+        defectDetection: acc.defectDetection + (r.criteria.inspection?.defectDetection ?? 0),
+        criteriaCompliance: acc.criteriaCompliance + (r.criteria.inspection?.criteriaCompliance ?? 0),
+        recordAccuracy: acc.recordAccuracy + (r.criteria.inspection?.recordAccuracy ?? 0),
+        alertSpeed: acc.alertSpeed + (r.criteria.inspection?.alertSpeed ?? 0),
+      }),
+      { defectDetection: 0, criteriaCompliance: 0, recordAccuracy: 0, alertSpeed: 0 }
+    );
+    return [
+      { label: '불량 검출 정확도', score: Math.round((tot.defectDetection / n) * 10) / 10 },
+      { label: '기준 준수', score: Math.round((tot.criteriaCompliance / n) * 10) / 10 },
+      { label: '기록의 정확성', score: Math.round((tot.recordAccuracy / n) * 10) / 10 },
+      { label: '이상 보고 신속성', score: Math.round((tot.alertSpeed / n) * 10) / 10 },
+    ];
+  }, [summary.publicReviews]);
 
   const talentLevelForCurrentTask = getTalentSkillLevelForTask(selectedTalent, currentTask);
 
@@ -243,12 +297,18 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
       authorLabel: '김해 정밀부품 제조 소기업 (시범)',
       taskType: currentTask.taskType,
       rating: avg,
-      criteria: composerCriteria,
+      criteria: {
+        ...composerCriteria,
+        ...(currentTask.taskType === '제품 포장' ? { packaging: packSub } : {}),
+        ...(currentTask.taskType === '제품 검수' ? { inspection: inspectSub } : {}),
+      },
       comment: filterRes.processedText,
       originalComment:
         filterRes.status === 'masked_published' ? composerComment : undefined,
       createdAt: '2026-11-28',
       completedVerified: true,
+      evidenceSubmitted:
+        currentTask.taskType === '제품 포장' || currentTask.taskType === '제품 검수',
       wouldRehire: composerRehire,
       status: filterRes.status,
       moderationReason: filterRes.reason,
@@ -365,7 +425,9 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
           {/* Talent Selector Strip */}
           <div className="bg-white rounded-2xl border border-slate-200/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-              {talents.slice(0, 8).map((t) => {
+              {talents
+                .filter((t) => ['t-a', 't-b', 't-c', 't-d', 't-e', 't-m', 't-n', 't-o'].includes(t.id))
+                .map((t) => {
                 const active = t.id === selectedTalent.id;
                 return (
                   <button
@@ -383,7 +445,15 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                     }`}
                   >
                     {t.alias}
-                    {t.isNewNoReviews ? ' (신규)' : !t.work24Certified ? ' (미인증)' : ''}
+                    {t.id === 't-m'
+                      ? ' (포장)'
+                      : t.id === 't-n'
+                        ? ' (검수)'
+                        : t.isNewNoReviews
+                          ? ' (신규)'
+                          : !t.work24Certified
+                            ? ' (미인증)'
+                            : ''}
                   </button>
                 );
               })}
@@ -400,7 +470,8 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             >
               {talents.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.alias} ({t.region}){t.isNewNoReviews ? ' · 신규' : ''}
+                  {t.alias} ({t.region} · {t.workModes.join('/')})
+                  {t.isNewNoReviews ? ' · 신규' : ''}
                 </option>
               ))}
             </select>
@@ -411,7 +482,12 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
             <div className="lg:col-span-6 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-2xl font-bold text-[#1F2038]">{selectedTalent.alias}</h3>
-                <span className="text-xs text-slate-500">({selectedTalent.region})</span>
+                <span className="text-xs text-slate-500">
+                  ({selectedTalent.region} · {selectedTalent.workModes.join('·')}
+                  {selectedTalent.visitRegions.length > 0
+                    ? ` / 방문: ${selectedTalent.visitRegions.join('·')}`
+                    : ''})
+                </span>
                 {selectedTalent.work24Certified ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
                     <Award className="w-3.5 h-3.5 text-emerald-600" />
@@ -596,7 +672,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 tabular-nums">
                     {typeBreakdowns.map((tb) => {
                       const isCurrentType = tb.taskType === currentTask.taskType;
                       const lowSample = tb.count > 0 && tb.count < 3;
@@ -611,7 +687,7 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                         >
                           <p className="text-xs font-semibold text-slate-600">
                             {tb.taskType}
-                            {isCurrentType ? ' (현재 업무)' : ''}
+                            {isCurrentType ? ' (현재)' : ''}
                           </p>
                           {tb.count === 0 ? (
                             <p className="text-sm text-slate-400 font-medium pt-1">평가 없음</p>
@@ -634,10 +710,22 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                     })}
                   </div>
 
+                  {summary.relatedType && summary.relatedCount > 0 && (
+                    <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2 text-xs text-emerald-950">
+                      <span>
+                        <strong>포장·검수 계열 관련 경험 (보조 지표):</strong>{' '}
+                        {summary.relatedType} {summary.relatedAvg?.toFixed(1)}점 ({summary.relatedCount}건)
+                      </span>
+                      <span className="text-[11px] text-emerald-800 whitespace-nowrap">
+                        직접 유형보다 낮은 보조 참고
+                      </span>
+                    </div>
+                  )}
+
                   {criteriaAverages && (
                     <div className="pt-2 space-y-2.5">
                       <p className="text-xs font-bold text-slate-600">
-                        세부 항목 평점 ({onlySimilarFilter ? `${currentTask.taskType} 기준` : '공개 리뷰 전체'})
+                        공통 세부 항목 평점 ({onlySimilarFilter ? `${currentTask.taskType} 기준` : '공개 리뷰 전체'})
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5 tabular-nums">
                         {criteriaAverages.map((c) => (
@@ -652,6 +740,38 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                                 style={{ width: `${(c.score / 5) * 100}%` }}
                               />
                             </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {packSubAverages && (
+                    <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                      <p className="text-xs font-bold text-amber-900">
+                        제품 포장 전용 세부 지표 평균
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+                        {packSubAverages.map((item) => (
+                          <div key={item.label} className="p-2.5 rounded-xl bg-[#F7F7FC] border border-slate-200">
+                            <p className="text-[11px] text-slate-500">{item.label}</p>
+                            <p className="text-sm font-bold text-[#1F2038] mt-0.5">{item.score} / 5</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {inspectSubAverages && (
+                    <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                      <p className="text-xs font-bold text-emerald-900">
+                        제품 검수 전용 세부 지표 평균
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+                        {inspectSubAverages.map((item) => (
+                          <div key={item.label} className="p-2.5 rounded-xl bg-[#F7F7FC] border border-slate-200">
+                            <p className="text-[11px] text-slate-500">{item.label}</p>
+                            <p className="text-sm font-bold text-[#1F2038] mt-0.5">{item.score} / 5</p>
                           </div>
                         ))}
                       </div>
@@ -696,9 +816,14 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                 </div>
               </div>
 
-              <p className="text-xs text-slate-500">
-                ※ 적합도 안내는 참고용이며, 최종 배정 판단은 기업 담당자가 결정합니다.
-              </p>
+              <div className="space-y-1 text-xs text-slate-500">
+                <p>※ 적합도 안내는 참고용이며, 최종 배정 판단은 기업 담당자가 결정합니다.</p>
+                {(currentTask.taskType === '제품 포장' || currentTask.taskType === '제품 검수') && (
+                  <p className="font-semibold text-slate-700">
+                    ※ 최종 품질 책임은 기업에 있음: 검수·포장 기준표 제시 및 출고 전 최종 승인은 기업 담당자가 확정합니다.
+                  </p>
+                )}
+              </div>
             </div>
           </section>
 
@@ -870,6 +995,14 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                               </span>
                             </>
                           )}
+                          {rev.evidenceSubmitted && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 text-[#5B49E0] font-semibold">
+                                수행 증빙 제출
+                              </span>
+                            </>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2 tabular-nums">
@@ -883,7 +1016,9 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                           )}
                           {rev.status === 'held' && (
                             <span className="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-950 font-bold">
-                              게시 보류 (집계 제외)
+                              {rev.moderationReason?.includes('사실 확인')
+                                ? '사실 확인 필요 (게시 보류 · 집계 제외)'
+                                : '게시 보류 (집계 제외)'}
                             </span>
                           )}
                           {rev.status === 'under_review' && (
@@ -910,6 +1045,22 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                             <span>소통 {rev.criteria.communication}</span>
                             <span>수정 {rev.criteria.revision}</span>
                             <span>완성도 {rev.criteria.completeness}</span>
+                            {rev.criteria.packaging && (
+                              <>
+                                <span>· 포장상태 {rev.criteria.packaging.condition}</span>
+                                <span>규격 {rev.criteria.packaging.specCompliance}</span>
+                                <span>라벨 {rev.criteria.packaging.labelAccuracy}</span>
+                                <span>속도 {rev.criteria.packaging.speed}</span>
+                              </>
+                            )}
+                            {rev.criteria.inspection && (
+                              <>
+                                <span>· 불량검출 {rev.criteria.inspection.defectDetection}</span>
+                                <span>기준준수 {rev.criteria.inspection.criteriaCompliance}</span>
+                                <span>기록정확 {rev.criteria.inspection.recordAccuracy}</span>
+                                <span>이상보고 {rev.criteria.inspection.alertSpeed}</span>
+                              </>
+                            )}
                           </div>
                         </>
                       )}
@@ -1063,6 +1214,68 @@ export const ReputationView: React.FC<ReputationViewProps> = ({
                     </label>
                   ))}
                 </div>
+
+                {currentTask.taskType === '제품 포장' && (
+                  <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {(
+                      [
+                        { key: 'condition', label: '포장 상태' },
+                        { key: 'specCompliance', label: '규격 준수' },
+                        { key: 'labelAccuracy', label: '라벨·송장 정확도' },
+                        { key: 'speed', label: '작업 속도' },
+                      ] as const
+                    ).map((item) => (
+                      <label key={item.key} className="space-y-1 text-xs">
+                        <span className="block font-semibold text-amber-950">{item.label}</span>
+                        <select
+                          value={packSub[item.key]}
+                          onChange={(e) =>
+                            setPackSub((prev) => ({
+                              ...prev,
+                              [item.key]: Number(e.target.value),
+                            }))
+                          }
+                          className="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 font-semibold"
+                        >
+                          {[5, 4, 3, 2, 1].map((v) => (
+                            <option key={v} value={v}>{v}점</option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {currentTask.taskType === '제품 검수' && (
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {(
+                      [
+                        { key: 'defectDetection', label: '불량 검출 정확도' },
+                        { key: 'criteriaCompliance', label: '기준 준수' },
+                        { key: 'recordAccuracy', label: '기록의 정확성' },
+                        { key: 'alertSpeed', label: '이상 보고 신속성' },
+                      ] as const
+                    ).map((item) => (
+                      <label key={item.key} className="space-y-1 text-xs">
+                        <span className="block font-semibold text-emerald-950">{item.label}</span>
+                        <select
+                          value={inspectSub[item.key]}
+                          onChange={(e) =>
+                            setInspectSub((prev) => ({
+                              ...prev,
+                              [item.key]: Number(e.target.value),
+                            }))
+                          }
+                          className="w-full rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 font-semibold"
+                        >
+                          {[5, 4, 3, 2, 1].map((v) => (
+                            <option key={v} value={v}>{v}점</option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                )}
 
                 <textarea
                   rows={3}

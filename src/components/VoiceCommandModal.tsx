@@ -214,6 +214,8 @@ export const VoiceCommandModal: React.FC<VoiceCommandModalProps> = ({
               <div className="flex flex-wrap gap-1.5">
                 {[
                   '홈으로',
+                  '포장 업무 보여줘',
+                  '제품 검수 업무 보여줘',
                   '업무 등록',
                   '매칭 결과 보여줘',
                   '인재 평판',
